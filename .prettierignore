@@ -1,0 +1,17 @@
+node_modules
+dist
+.next
+out
+coverage
+package-lock.json
+next-env.d.ts
+
+# Generated or owned by other tools
+apps/web/AGENTS.md
+supabase/config.jsonc
+supabase/.temp
+supabase/.branches
+
+# Project instructions are maintained by hand
+.claude
+CLAUDE.md

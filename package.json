@@ -11,10 +11,22 @@
     "build": "npm run build -w @todo/shared && npm run build -w @todo/api && npm run build -w @todo/web",
     "typecheck": "npm run build -w @todo/shared && npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run build -w @todo/shared && npm run test --workspaces --if-present",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "concurrently": "^9.0.0",
-    "typescript": "^5"
+    "eslint": "^10",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "supabase": "^3.6.0",
+    "typescript": "^5",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }

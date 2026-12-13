@@ -1,6 +1,6 @@
-import { healthSchema, type Health } from "@todo/shared";
+import { healthSchema, type Health } from '@todo/shared';
 
-const scaffold: Health = healthSchema.parse({ status: "ok" });
+const scaffold: Health = healthSchema.parse({ status: 'ok' });
 
 export default function Home() {
   return (
