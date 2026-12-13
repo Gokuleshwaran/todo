@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { SidebarProjects } from '@/components/projects/SidebarProjects';
+import { ManageTagsButton } from '@/components/tags/ManageTagsButton';
 import { NavLink } from './NavLink';
 import { NAV_ITEMS } from './navItems';
 
@@ -33,6 +34,8 @@ export function Sidebar() {
       <Suspense fallback={null}>
         <SidebarProjects />
       </Suspense>
+
+      <ManageTagsButton />
     </aside>
   );
 }

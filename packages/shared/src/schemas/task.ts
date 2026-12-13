@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagIdsSchema } from './tag';
 
 export const TASK_TITLE_MAX_LENGTH = 500;
 export const TASK_DESCRIPTION_MAX_LENGTH = 10_000;
@@ -34,6 +35,8 @@ export const taskSchema = z.object({
   my_day_date: dateStringSchema.nullable(),
   completed_at: z.string().nullable(),
   completed_on: dateStringSchema.nullable(),
+  /** Ids of the tags on this task. */
+  tag_ids: z.array(z.uuid()),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -64,6 +67,8 @@ export const createTaskSchema = z
     due_time: timeStringSchema.nullable().optional(),
     priority: taskPrioritySchema.optional(),
     project_id: z.uuid().nullable().optional(),
+    /** Replaces the task's whole tag set. */
+    tag_ids: tagIdsSchema.optional(),
   })
   .refine((value) => !value.due_time || Boolean(value.due_date), {
     path: ['due_time'],
@@ -78,6 +83,8 @@ export const updateTaskSchema = z
     due_time: timeStringSchema.nullable().optional(),
     priority: taskPrioritySchema.optional(),
     project_id: z.uuid().nullable().optional(),
+    /** Replaces the task's whole tag set. */
+    tag_ids: tagIdsSchema.optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), {
     message: 'Provide at least one field to update',

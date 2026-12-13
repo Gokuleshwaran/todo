@@ -2,6 +2,7 @@
 
 import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
+import { TaskTags } from '@/components/tags/TaskTags';
 import { DueChip } from './DueChip';
 import { PriorityFlag } from './PriorityFlag';
 import { TaskRowMenu } from './TaskRowMenu';
@@ -46,6 +47,7 @@ export function TaskRow({ task, today, onOpen, onToggleComplete, onDelete }: Tas
       >
         {task.title}
       </button>
+      <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />
       <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
       <TaskRowMenu

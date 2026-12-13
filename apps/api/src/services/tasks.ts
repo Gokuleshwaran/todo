@@ -13,8 +13,62 @@ import { HttpError } from '../lib/httpError';
 
 const TABLE = 'tasks';
 
-function parseTask(row: unknown): Task {
-  return taskSchema.parse(row);
+const TAG_LINKS = 'task_tags';
+
+type TaskRow = Record<string, unknown> & { id: string };
+
+function parseTask(row: unknown, tagIds: string[]): Task {
+  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds });
+}
+
+/** Tag ids per task id, for the given tasks. */
+async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<string, string[]>> {
+  const byTask = new Map<string, string[]>();
+  if (taskIds.length === 0) return byTask;
+
+  const { data, error } = await db
+    .from(TAG_LINKS)
+    .select('task_id, tag_id')
+    .in('task_id', taskIds)
+    .order('created_at', { ascending: true });
+  if (error) throw toHttpError(error);
+
+  for (const link of (data ?? []) as { task_id: string; tag_id: string }[]) {
+    byTask.set(link.task_id, [...(byTask.get(link.task_id) ?? []), link.tag_id]);
+  }
+  return byTask;
+}
+
+async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
+  const taskRows = rows as TaskRow[];
+  const byTask = await tagIdsByTask(
+    db,
+    taskRows.map((row) => row.id),
+  );
+  return taskRows.map((row) => parseTask(row, byTask.get(row.id) ?? []));
+}
+
+/** Every tag must exist and belong to the caller (Row Level Security hides the others). */
+async function assertOwnTags(db: SupabaseClient, tagIds: string[]): Promise<void> {
+  if (tagIds.length === 0) return;
+
+  const { data, error } = await db.from('tags').select('id').in('id', tagIds);
+  if (error) throw toHttpError(error);
+  if ((data ?? []).length !== tagIds.length) {
+    throw new HttpError(400, 'invalid_reference', 'One of the tags does not exist');
+  }
+}
+
+/** Replaces the tag set of a task. */
+async function setTaskTags(db: SupabaseClient, taskId: string, tagIds: string[]): Promise<void> {
+  const removed = await db.from(TAG_LINKS).delete().eq('task_id', taskId);
+  if (removed.error) throw toHttpError(removed.error);
+  if (tagIds.length === 0) return;
+
+  const added = await db
+    .from(TAG_LINKS)
+    .insert(tagIds.map((tagId) => ({ task_id: taskId, tag_id: tagId })));
+  if (added.error) throw toHttpError(added.error);
 }
 
 /** Top-level tasks for a list view. Row Level Security limits them to the caller. */
@@ -50,14 +104,20 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
 
   const { data, error } = await ordered;
   if (error) throw toHttpError(error);
-  return (data ?? []).map(parseTask);
+  return withTags(db, data ?? []);
 }
 
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {
   // user_id, status ('todo') and priority (4) come from the column defaults.
-  const { data, error } = await db.from(TABLE).insert(input).select('*').single();
+  const { tag_ids: tagIds = [], ...fields } = input;
+  await assertOwnTags(db, tagIds);
+
+  const { data, error } = await db.from(TABLE).insert(fields).select('*').single();
   if (error) throw toHttpError(error);
-  return parseTask(data);
+
+  const row = data as TaskRow;
+  await setTaskTags(db, row.id, tagIds);
+  return parseTask(row, tagIds);
 }
 
 async function findTask(db: SupabaseClient, id: string): Promise<Task> {
@@ -65,7 +125,9 @@ async function findTask(db: SupabaseClient, id: string): Promise<Task> {
   if (error) throw toHttpError(error);
   // Another user's task is invisible under Row Level Security, so it is a 404 too.
   if (!data) throw new HttpError(404, 'task_not_found', 'Task not found');
-  return parseTask(data);
+  const [task] = await withTags(db, [data]);
+  if (!task) throw new HttpError(404, 'task_not_found', 'Task not found');
+  return task;
 }
 
 export async function getTask(db: SupabaseClient, id: string): Promise<TaskDetail> {
@@ -83,7 +145,7 @@ export async function updateTask(
   input: UpdateTaskData,
 ): Promise<Task> {
   const existing = await findTask(db, id);
-  const patch: UpdateTaskData = { ...input };
+  const { tag_ids: tagIds, ...patch } = input;
 
   // A time only makes sense with a date: clearing the date clears the time.
   if (patch.due_date === null) {
@@ -96,9 +158,18 @@ export async function updateTask(
     ]);
   }
 
-  const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
-  if (error) throw toHttpError(error);
-  return parseTask(data);
+  if (tagIds) await assertOwnTags(db, tagIds);
+
+  let row: unknown = existing;
+  // A request that only changes tags has no task columns to update.
+  if (Object.keys(patch).length > 0) {
+    const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
+    if (error) throw toHttpError(error);
+    row = data;
+  }
+
+  if (tagIds) await setTaskTags(db, id, tagIds);
+  return parseTask(row, tagIds ?? existing.tag_ids);
 }
 
 /**
@@ -134,7 +205,7 @@ export async function setTaskCompleted(
     .select('*')
     .single();
   if (error) throw toHttpError(error);
-  return parseTask(data);
+  return parseTask(data, existing.tag_ids);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */

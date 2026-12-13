@@ -73,6 +73,7 @@ function optimisticTask(input: CreateTaskInput): Task {
     my_day_date: null,
     completed_at: null,
     completed_on: null,
+    tag_ids: input.tag_ids ?? [],
     created_at: now,
     updated_at: now,
   };

@@ -57,3 +57,19 @@ export type {
   UpdateProjectData,
   UpdateProjectInput,
 } from './schemas/project';
+export {
+  createTagSchema,
+  TAG_NAME_MAX_LENGTH,
+  tagIdParamsSchema,
+  tagIdsSchema,
+  tagSchema,
+  TASK_TAGS_MAX,
+  updateTagSchema,
+} from './schemas/tag';
+export type {
+  CreateTagData,
+  CreateTagInput,
+  Tag,
+  UpdateTagData,
+  UpdateTagInput,
+} from './schemas/tag';
