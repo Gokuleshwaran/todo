@@ -73,6 +73,27 @@ async function setTaskTags(db: SupabaseClient, taskId: string, tagIds: string[])
   if (added.error) throw toHttpError(added.error);
 }
 
+type TaskListRequest = ReturnType<ReturnType<SupabaseClient['from']>['select']>;
+
+function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskListRequest {
+  switch (view) {
+    case 'completed':
+      return request.order('completed_at', { ascending: false });
+    case 'today':
+      // Most important first; within a priority the oldest date, then the earliest time.
+      return request
+        .order('priority', { ascending: true })
+        .order('due_date', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+    default:
+      return request
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true });
+  }
+}
+
 /** Top-level tasks for a list view. Row Level Security limits them to the caller. */
 export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Promise<Task[]> {
   let request = db.from(TABLE).select('*').is('parent_id', null);
@@ -96,15 +117,7 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
       break;
   }
 
-  const ordered =
-    query.view === 'completed'
-      ? request.order('completed_at', { ascending: false })
-      : request
-          .order('due_date', { ascending: true, nullsFirst: false })
-          .order('position', { ascending: true })
-          .order('created_at', { ascending: true });
-
-  const { data, error } = await ordered;
+  const { data, error } = await orderFor(query.view, request);
   if (error) throw toHttpError(error);
   return withTags(db, data ?? []);
 }

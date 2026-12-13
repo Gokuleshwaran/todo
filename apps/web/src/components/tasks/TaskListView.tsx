@@ -1,15 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { CreateTaskInput } from '@todo/shared';
-import { useLocalToday } from '@/hooks/useLocalToday';
 import { useTasks, type TaskListParams } from '@/hooks/useTasks';
 import { AddTaskInput } from './AddTaskInput';
 import { TaskList } from './TaskList';
 
 interface TaskListViewProps {
   title: string;
-  view: 'today' | 'inbox' | 'completed' | 'project';
+  view: 'inbox' | 'completed' | 'project';
   emptyMessage: string;
   /** Required for the project view. */
   projectId?: string;
@@ -31,21 +29,9 @@ export function TaskListView({
   actions,
   notice,
 }: TaskListViewProps) {
-  // "Today" is the user's local day, worked out in the browser and sent to the API.
-  const today = useLocalToday();
-  const needsToday = view === 'today';
-  const ready = !needsToday || today !== null;
-
   const list: TaskListParams = { view };
-  if (needsToday) list.today = today ?? undefined;
   if (view === 'project') list.project_id = projectId;
-  const tasks = useTasks(list, { enabled: ready });
-
-  // From Today a new task is due today, from a project it belongs to that
-  // project, and from the Inbox it has neither.
-  let defaults: Omit<CreateTaskInput, 'title'> | undefined;
-  if (needsToday && today) defaults = { due_date: today };
-  if (view === 'project' && projectId) defaults = { project_id: projectId };
+  const tasks = useTasks(list);
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
@@ -63,7 +49,13 @@ export function TaskListView({
         {actions && <div className="flex gap-2">{actions}</div>}
       </div>
       {notice && <p className="text-sm opacity-70">{notice}</p>}
-      {ready && view !== 'completed' && <AddTaskInput list={list} defaults={defaults} />}
+      {/* A task added in a project belongs to it; one added in the Inbox has no project or date. */}
+      {view !== 'completed' && (
+        <AddTaskInput
+          list={list}
+          defaults={view === 'project' && projectId ? { project_id: projectId } : undefined}
+        />
+      )}
       <TaskList
         tasks={tasks.data}
         isLoading={tasks.isPending}

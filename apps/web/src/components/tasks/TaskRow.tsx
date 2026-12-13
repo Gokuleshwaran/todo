@@ -13,9 +13,18 @@ interface TaskRowProps {
   onOpen: (task: Task) => void;
   onToggleComplete: (task: Task) => void;
   onDelete: (task: Task) => void;
+  /** When given, the row offers to move the task's due date to today. */
+  onReschedule?: (task: Task) => void;
 }
 
-export function TaskRow({ task, today, onOpen, onToggleComplete, onDelete }: TaskRowProps) {
+export function TaskRow({
+  task,
+  today,
+  onOpen,
+  onToggleComplete,
+  onDelete,
+  onReschedule,
+}: TaskRowProps) {
   const saving = isOptimistic(task);
   const done = task.status === 'done';
 
@@ -50,6 +59,17 @@ export function TaskRow({ task, today, onOpen, onToggleComplete, onDelete }: Tas
       <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />
       <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
+      {onReschedule && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => onReschedule(task)}
+          aria-label={`Reschedule "${task.title}" to today`}
+          className="shrink-0 rounded-md border border-foreground/20 px-2 py-0.5 text-xs hover:bg-foreground/5"
+        >
+          Reschedule to today
+        </button>
+      )}
       <TaskRowMenu
         taskTitle={task.title}
         disabled={saving}
