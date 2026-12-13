@@ -15,7 +15,7 @@ import {
   type UpdateTaskData,
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
-import { anchorRule } from './recurrence';
+import { anchorRule, nextOccurrence } from './recurrence';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 import { escapeLike } from '../lib/like';
@@ -330,6 +330,44 @@ export function completionPatch(
     : { status: 'todo', completed_at: null, completed_on: null };
 }
 
+/**
+ * Creates the follow-up of a repeating task: same details, tags and repeat
+ * rule, the next due date, and its subtasks again, all not done.
+ */
+async function createNextOccurrence(db: SupabaseClient, task: Task, today: string): Promise<void> {
+  if (!task.recurrence || !task.due_date) return;
+
+  const { data, error } = await db
+    .from(TABLE)
+    .insert({
+      title: task.title,
+      description: task.description,
+      priority: task.priority,
+      project_id: task.project_id,
+      due_date: nextOccurrence(task.due_date, task.recurrence, today),
+      due_time: task.due_time,
+      recurrence: task.recurrence,
+      position: task.position,
+    })
+    .select('*')
+    .single();
+  if (error) throw toHttpError(error);
+  const next = data as TaskRow;
+
+  await setTaskTags(db, next.id, task.tag_ids);
+
+  if (task.subtasks.length > 0) {
+    const copied = await db.from(TABLE).insert(
+      task.subtasks.map((subtask) => ({
+        title: subtask.title,
+        position: subtask.position,
+        parent_id: next.id,
+      })),
+    );
+    if (copied.error) throw toHttpError(copied.error);
+  }
+}
+
 export async function setTaskCompleted(
   db: SupabaseClient,
   id: string,
@@ -342,9 +380,16 @@ export async function setTaskCompleted(
     return existing;
   }
 
+  // A repeating task hands its rule on to a new task. The finished one keeps
+  // its history but loses the rule, so reopening and completing it again
+  // cannot create a second copy.
+  const repeats = input.completed && existing.recurrence && existing.due_date;
+  if (repeats) await createNextOccurrence(db, existing, input.today);
+
+  const patch = completionPatch(input.completed, input.today);
   const { data, error } = await db
     .from(TABLE)
-    .update(completionPatch(input.completed, input.today))
+    .update(repeats ? { ...patch, recurrence: null } : patch)
     .eq('id', id)
     .select('*')
     .single();

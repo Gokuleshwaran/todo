@@ -102,3 +102,147 @@ describe('repeat rule on tasks', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('completing a repeating task', () => {
+  const complete = (id: string, completed = true, today = '2026-12-14') =>
+    request(app).patch(`/api/v1/tasks/${id}/complete`).set(ALICE_AUTH).send({ completed, today });
+
+  async function openTasks() {
+    return (await request(app).get('/api/v1/tasks?view=all').set(ALICE_AUTH)).body.data;
+  }
+
+  it('creates the next occurrence with the same details, tags and rule', async () => {
+    const project = (
+      await request(app).post('/api/v1/projects').set(ALICE_AUTH).send({ name: 'Work' })
+    ).body.data;
+    const tag = (await request(app).post('/api/v1/tags').set(ALICE_AUTH).send({ name: 'routine' }))
+      .body.data;
+    const task = (
+      await post({
+        title: 'Weekly report',
+        description: 'Numbers first',
+        priority: 2,
+        project_id: project.id,
+        tag_ids: [tag.id],
+        due_date: '2026-12-14',
+        due_time: '09:30',
+        recurrence: { freq: 'weekly', interval: 1 },
+      })
+    ).body.data;
+
+    const res = await complete(task.id);
+
+    expect(res.status).toBe(200);
+    // The finished task keeps its history but no longer repeats.
+    expect(res.body.data).toMatchObject({
+      id: task.id,
+      status: 'done',
+      completed_on: '2026-12-14',
+      due_date: '2026-12-14',
+      recurrence: null,
+    });
+
+    const open = await openTasks();
+    expect(open).toHaveLength(1);
+    expect(open[0].id).not.toBe(task.id);
+    expect(open[0]).toMatchObject({
+      title: 'Weekly report',
+      description: 'Numbers first',
+      priority: 2,
+      project_id: project.id,
+      tag_ids: [tag.id],
+      due_date: '2026-12-21',
+      due_time: '09:30',
+      recurrence: { freq: 'weekly', interval: 1 },
+      status: 'todo',
+      completed_at: null,
+    });
+  });
+
+  it('copies subtasks to the next occurrence, reset to not done', async () => {
+    const task = (
+      await post({
+        title: 'Clean desk',
+        due_date: '2026-12-14',
+        recurrence: { freq: 'daily', interval: 1 },
+      })
+    ).body.data;
+    const addStep = async (title: string) =>
+      (await request(app).post(`/api/v1/tasks/${task.id}/subtasks`).set(ALICE_AUTH).send({ title }))
+        .body.data;
+    const first = await addStep('Clear papers');
+    await addStep('Wipe surface');
+    await complete(first.id);
+
+    await complete(task.id);
+
+    const [next] = await openTasks();
+    expect(next.due_date).toBe('2026-12-15');
+    expect(next.subtasks).toMatchObject([
+      { title: 'Clear papers', status: 'todo' },
+      { title: 'Wipe surface', status: 'todo' },
+    ]);
+    // The finished task still has its own steps as they were.
+    const done = (await request(app).get(`/api/v1/tasks/${task.id}`).set(ALICE_AUTH)).body.data;
+    expect(done.subtasks).toMatchObject([{ status: 'done' }, { status: 'todo' }]);
+  });
+
+  it('puts the next date after today when the task was overdue', async () => {
+    const task = (
+      await post({
+        title: 'Water plants',
+        due_date: '2026-12-01',
+        recurrence: { freq: 'daily', interval: 3 },
+      })
+    ).body.data;
+
+    await complete(task.id);
+
+    const [next] = await openTasks();
+    expect(next.due_date).toBe('2026-12-16');
+  });
+
+  it('reopening and completing again does not create a duplicate', async () => {
+    const task = (
+      await post({
+        title: 'Stand-up',
+        due_date: '2026-12-14',
+        recurrence: { freq: 'daily', interval: 1 },
+      })
+    ).body.data;
+
+    await complete(task.id);
+    await complete(task.id, false);
+    await complete(task.id);
+
+    const all = db.table('tasks').filter((row) => row.title === 'Stand-up');
+    expect(all).toHaveLength(2);
+    expect(await openTasks()).toHaveLength(1);
+  });
+
+  it('a monthly task on the 31st falls back to the end of a shorter month and returns', async () => {
+    const task = (
+      await post({
+        title: 'Invoice',
+        due_date: '2027-01-31',
+        recurrence: { freq: 'monthly', interval: 1 },
+      })
+    ).body.data;
+
+    await complete(task.id, true, '2027-01-31');
+    const [february] = await openTasks();
+    expect(february.due_date).toBe('2027-02-28');
+
+    await complete(february.id, true, '2027-02-28');
+    const [march] = await openTasks();
+    expect(march.due_date).toBe('2027-03-31');
+  });
+
+  it('a task without a rule creates nothing', async () => {
+    const task = (await post({ title: 'Once', due_date: '2026-12-14' })).body.data;
+
+    await complete(task.id);
+
+    expect(db.table('tasks')).toHaveLength(1);
+  });
+});

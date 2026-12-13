@@ -45,6 +45,12 @@ export function TaskList({
       {
         onSuccess: () => {
           if (!offerUndo) return;
+          if (completed && task.recurrence) {
+            // No Undo here: the next occurrence already exists, so reopening
+            // this one would leave two open copies.
+            toast({ message: 'Task completed. The next occurrence has been added.' });
+            return;
+          }
           toast({
             message: completed ? 'Task completed.' : 'Task reopened.',
             action: { label: 'Undo', onClick: () => setCompleted(task, !completed, false) },
