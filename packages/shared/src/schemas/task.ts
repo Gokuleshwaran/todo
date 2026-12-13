@@ -48,6 +48,8 @@ export const taskSchema = z.object({
   tag_ids: z.array(z.uuid()),
   /** The task's steps in order; always empty for a subtask (one level only). */
   subtasks: z.array(subtaskSchema),
+  /** Total time tracked on this task; a running timer counts once it is stopped. */
+  tracked_seconds: z.number().int().min(0),
   created_at: z.string(),
   updated_at: z.string(),
 });

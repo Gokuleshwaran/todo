@@ -53,10 +53,14 @@ export const taskKeys = {
   myDay: (today: string | null) => [...taskKeys.myDays(), 'my-day', today] as const,
 };
 
-/** Task changes also move the per-project counts in the sidebar. */
+/**
+ * Task changes also move the per-project counts in the sidebar, and
+ * completing a task stops its timer.
+ */
 export function refreshTaskData(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ['time-entries'] }),
     queryClient.invalidateQueries({ queryKey: ['projects'] }),
   ]);
 }
@@ -99,6 +103,7 @@ function optimisticTask(input: CreateTaskInput): Task {
     completed_on: null,
     tag_ids: input.tag_ids ?? [],
     subtasks: [],
+    tracked_seconds: 0,
     created_at: now,
     updated_at: now,
   };

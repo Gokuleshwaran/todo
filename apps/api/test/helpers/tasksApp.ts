@@ -32,6 +32,7 @@ export function createTasksTestApp() {
   db.setDefaults('tasks', TASK_DEFAULTS);
   db.setDefaults('projects', { color: '#64748b', position: 0, archived: false });
   db.setDefaults('tags', { color: '#64748b' });
+  db.setDefaults('time_entries', { ended_at: null, duration_seconds: null, kind: 'timer' });
   const app = createApp(testEnv, createFakeAuth(db, { 'alice-token': ALICE, 'bob-token': BOB }));
   return { app, db };
 }

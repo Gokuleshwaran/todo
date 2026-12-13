@@ -18,6 +18,7 @@ import {
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
 import { anchorRule, nextOccurrence } from './recurrence';
+import { stopTimerOfTask, trackedSecondsByTask } from './timeEntries';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 import { escapeLike } from '../lib/like';
@@ -32,8 +33,18 @@ const CALENDAR_LIMIT = 1000;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
-function parseTask(row: unknown, tagIds: string[], subtasks: Subtask[] = []): Task {
-  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds, subtasks });
+function parseTask(
+  row: unknown,
+  tagIds: string[],
+  subtasks: Subtask[] = [],
+  trackedSeconds = 0,
+): Task {
+  return taskSchema.parse({
+    ...(row as TaskRow),
+    tag_ids: tagIds,
+    subtasks,
+    tracked_seconds: trackedSeconds,
+  });
 }
 
 /** Subtasks per parent id, in their display order. */
@@ -81,8 +92,14 @@ async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<
 export async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
   const taskRows = rows as TaskRow[];
   const ids = taskRows.map((row) => row.id);
-  const [tags, subtasks] = await Promise.all([tagIdsByTask(db, ids), subtasksByParent(db, ids)]);
-  return taskRows.map((row) => parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? []));
+  const [tags, subtasks, tracked] = await Promise.all([
+    tagIdsByTask(db, ids),
+    subtasksByParent(db, ids),
+    trackedSecondsByTask(db, ids),
+  ]);
+  return taskRows.map((row) =>
+    parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? [], tracked.get(row.id) ?? 0),
+  );
 }
 
 /** Every tag must exist and belong to the caller (Row Level Security hides the others). */
@@ -367,7 +384,7 @@ export async function updateTask(
   }
 
   if (tagIds) await setTaskTags(db, id, tagIds);
-  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks);
+  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks, existing.tracked_seconds);
 }
 
 /**
@@ -426,7 +443,7 @@ async function createNextOccurrence(db: SupabaseClient, task: Task, today: strin
  * Everything that changes when a task is completed, whichever endpoint did it.
  * A repeating task hands its rule on to a new task: the finished one keeps its
  * history but loses the rule, so reopening and completing it again cannot
- * create a second copy.
+ * create a second copy. A timer running on the task is stopped.
  */
 async function completeChanges(
   db: SupabaseClient,
@@ -435,6 +452,7 @@ async function completeChanges(
 ): Promise<Record<string, unknown>> {
   const repeats = Boolean(task.recurrence && task.due_date);
   if (repeats) await createNextOccurrence(db, task, today);
+  await stopTimerOfTask(db, task.id);
   return { ...completionPatch(true, today), ...(repeats ? { recurrence: null } : {}) };
 }
 
@@ -477,7 +495,9 @@ export async function setTaskCompleted(
     : completionPatch(false, input.today);
   const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
   if (error) throw toHttpError(error);
-  return parseTask(data, existing.tag_ids, existing.subtasks);
+  // Completing stops the task's timer, which adds to its tracked time.
+  const tracked = await trackedSecondsByTask(db, [id]);
+  return parseTask(data, existing.tag_ids, existing.subtasks, tracked.get(id) ?? 0);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */

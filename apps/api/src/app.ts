@@ -10,6 +10,7 @@ import { myDayRouter } from './routes/myDay';
 import { projectsRouter } from './routes/projects';
 import { tagsRouter } from './routes/tags';
 import { tasksRouter } from './routes/tasks';
+import { timeEntriesRouter } from './routes/timeEntries';
 
 /** `deps` exists so tests can replace token verification and the Supabase client. */
 export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
@@ -33,6 +34,7 @@ export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
   v1.use(projectsRouter);
   v1.use(tagsRouter);
   v1.use(myDayRouter);
+  v1.use(timeEntriesRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

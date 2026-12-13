@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
 import { TaskTags } from '@/components/tags/TaskTags';
+import { TimerButton } from '@/components/timer/TimerButton';
+import { TrackedTime } from '@/components/timer/TrackedTime';
 import { DueChip } from './DueChip';
 import { MyDayBadge } from './MyDayBadge';
 import { PriorityFlag } from './PriorityFlag';
@@ -74,6 +76,7 @@ export function TaskRow({
         </span>
       )}
       {meta}
+      <TrackedTime seconds={task.tracked_seconds} />
       {inMyDay && <MyDayBadge />}
       <RepeatBadge rule={task.recurrence} />
       <TaskTags tagIds={task.tag_ids} />
@@ -90,6 +93,7 @@ export function TaskRow({
           Reschedule to today
         </button>
       )}
+      {!saving && !done && <TimerButton task={task} />}
       <TaskRowMenu
         taskTitle={task.title}
         disabled={saving}
