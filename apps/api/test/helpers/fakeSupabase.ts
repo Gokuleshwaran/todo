@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+
+/**
+ * In-memory stand-in for the parts of the Supabase client the API uses, so
+ * route tests run without a database. It mimics Row Level Security: a client
+ * created for a user only sees and changes that user's rows.
+ *
+ * Supported: from(table).select() / insert() / update() / delete(), the
+ * filters eq / neq / in / is, order / limit, and single / maybeSingle.
+ */
+
+export type Row = Record<string, unknown>;
+
+export interface FakeError {
+  code: string;
+  message: string;
+}
+
+export interface FakeResult<T> {
+  data: T | null;
+  error: FakeError | null;
+}
+
+type Action = 'select' | 'insert' | 'update' | 'delete';
+type Expect = 'many' | 'single' | 'maybeSingle';
+type Predicate = (row: Row) => boolean;
+
+export class FakeDatabase {
+  private readonly tables = new Map<string, Row[]>();
+
+  table(name: string): Row[] {
+    let rows = this.tables.get(name);
+    if (!rows) {
+      rows = [];
+      this.tables.set(name, rows);
+    }
+    return rows;
+  }
+
+  /** Puts rows straight into a table, bypassing the user filter. */
+  seed(name: string, rows: Row[]): void {
+    this.table(name).push(...rows.map((row) => ({ ...row })));
+  }
+
+  reset(): void {
+    this.tables.clear();
+  }
+}
+
+class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
+  private action: Action = 'select';
+  private payload: Row[] = [];
+  private patch: Row = {};
+  private readonly predicates: Predicate[] = [];
+  private sort: { column: string; ascending: boolean } | null = null;
+  private max: number | null = null;
+  private expectation: Expect = 'many';
+
+  constructor(
+    private readonly rows: Row[],
+    private readonly userId: string,
+  ) {}
+
+  select(_columns?: string): this {
+    return this;
+  }
+
+  insert(values: Row | Row[]): this {
+    this.action = 'insert';
+    this.payload = Array.isArray(values) ? values : [values];
+    return this;
+  }
+
+  update(values: Row): this {
+    this.action = 'update';
+    this.patch = values;
+    return this;
+  }
+
+  delete(): this {
+    this.action = 'delete';
+    return this;
+  }
+
+  eq(column: string, value: unknown): this {
+    this.predicates.push((row) => row[column] === value);
+    return this;
+  }
+
+  neq(column: string, value: unknown): this {
+    this.predicates.push((row) => row[column] !== value);
+    return this;
+  }
+
+  in(column: string, values: unknown[]): this {
+    this.predicates.push((row) => values.includes(row[column]));
+    return this;
+  }
+
+  is(column: string, value: null | boolean): this {
+    this.predicates.push((row) => (row[column] ?? null) === value);
+    return this;
+  }
+
+  order(column: string, options: { ascending?: boolean } = {}): this {
+    this.sort = { column, ascending: options.ascending ?? true };
+    return this;
+  }
+
+  limit(count: number): this {
+    this.max = count;
+    return this;
+  }
+
+  single(): PromiseLike<FakeResult<Row>> {
+    this.expectation = 'single';
+    return this as unknown as PromiseLike<FakeResult<Row>>;
+  }
+
+  maybeSingle(): PromiseLike<FakeResult<Row>> {
+    this.expectation = 'maybeSingle';
+    return this as unknown as PromiseLike<FakeResult<Row>>;
+  }
+
+  then<TResult1 = FakeResult<Row[] | Row>, TResult2 = never>(
+    onfulfilled?: ((value: FakeResult<Row[] | Row>) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+  ): PromiseLike<TResult1 | TResult2> {
+    return Promise.resolve(this.run()).then(onfulfilled, onrejected);
+  }
+
+  private visible(): Row[] {
+    return this.rows.filter(
+      (row) => row.user_id === this.userId && this.predicates.every((test) => test(row)),
+    );
+  }
+
+  private run(): FakeResult<Row[] | Row> {
+    let result: Row[];
+
+    switch (this.action) {
+      case 'insert': {
+        const foreign = this.payload.some(
+          (row) => row.user_id !== undefined && row.user_id !== this.userId,
+        );
+        if (foreign) {
+          return {
+            data: null,
+            error: { code: '42501', message: 'new row violates row-level security policy' },
+          };
+        }
+        const now = new Date().toISOString();
+        result = this.payload.map((row) => ({
+          id: randomUUID(),
+          created_at: now,
+          updated_at: now,
+          ...row,
+          user_id: this.userId,
+        }));
+        this.rows.push(...result);
+        break;
+      }
+      case 'update': {
+        result = this.visible();
+        const now = new Date().toISOString();
+        for (const row of result) {
+          Object.assign(row, this.patch, { updated_at: now });
+        }
+        break;
+      }
+      case 'delete': {
+        result = this.visible();
+        for (const row of result) {
+          this.rows.splice(this.rows.indexOf(row), 1);
+        }
+        break;
+      }
+      default:
+        result = this.visible();
+    }
+
+    let output = result.map((row) => ({ ...row }));
+    if (this.sort) {
+      const { column, ascending } = this.sort;
+      output.sort((a, b) => {
+        const order = String(a[column] ?? '').localeCompare(String(b[column] ?? ''), undefined, {
+          numeric: true,
+        });
+        return ascending ? order : -order;
+      });
+    }
+    if (this.max !== null) {
+      output = output.slice(0, this.max);
+    }
+
+    if (this.expectation === 'many') {
+      return { data: output, error: null };
+    }
+    if (output.length === 1) {
+      return { data: output[0] ?? null, error: null };
+    }
+    if (output.length === 0 && this.expectation === 'maybeSingle') {
+      return { data: null, error: null };
+    }
+    return {
+      data: null,
+      error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' },
+    };
+  }
+}
+
+export interface FakeSupabaseClient {
+  from(table: string): FakeQuery;
+}
+
+/** A client acting as `userId`, the way a per-request client carries the caller's token. */
+export function createFakeSupabase(db: FakeDatabase, userId: string): FakeSupabaseClient {
+  return {
+    from: (table) => new FakeQuery(db.table(table), userId),
+  };
+}
