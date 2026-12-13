@@ -27,6 +27,8 @@ const TABLE = 'tasks';
 const TAG_LINKS = 'task_tags';
 /** The most tasks a search returns. */
 const SEARCH_LIMIT = 200;
+/** The most tasks one calendar range returns. */
+const CALENDAR_LIMIT = 1000;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
@@ -128,6 +130,13 @@ function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskL
       return request
         .order('position', { ascending: true })
         .order('created_at', { ascending: true });
+    case 'calendar':
+      // Within a day: tasks without a time first, then by time.
+      return request
+        .order('due_date', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: true })
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true });
     case 'today':
       // Most important first; within a priority the oldest date, then the earliest time.
       return request
@@ -198,6 +207,10 @@ async function queryTasks(
       break;
     case 'search':
       request = request.limit(SEARCH_LIMIT);
+      break;
+    case 'calendar':
+      // The from / to filters below set the range; done tasks are included.
+      request = request.limit(CALENDAR_LIMIT);
       break;
   }
 

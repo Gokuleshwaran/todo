@@ -174,6 +174,8 @@ export const taskListViewSchema = z.enum([
   'project',
   // Open tasks plus the ones completed recently, ordered by position.
   'board',
+  // Every task due in a date range, open or done.
+  'calendar',
   // Every task, open or done; meant to be narrowed with the filters below.
   'search',
 ]);
@@ -210,6 +212,10 @@ export const listTasksQuerySchema = z
   .refine((value) => value.view !== 'project' || Boolean(value.project_id), {
     path: ['project_id'],
     message: 'project_id is required for the project view',
+  })
+  .refine((value) => value.view !== 'calendar' || Boolean(value.from && value.to), {
+    path: ['from'],
+    message: 'from and to are required for the calendar view',
   })
   .refine((value) => !value.from || !value.to || value.from <= value.to, {
     path: ['to'],

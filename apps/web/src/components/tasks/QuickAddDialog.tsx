@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createTaskSchema, TASK_TITLE_MAX_LENGTH, type CreateTaskInput } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
-import { useCreateTask } from '@/hooks/useTasks';
+import { useCreateTask, type TaskListParams } from '@/hooks/useTasks';
 import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
 
 interface QuickAddDialogProps {
   onClose: () => void;
+  /** Fills in the due date, for example the calendar day that was clicked. */
+  defaultDueDate?: string;
+  /** A list the new task should appear in straight away. */
+  list?: TaskListParams;
 }
 
 const fieldClass =
@@ -19,13 +23,13 @@ const fieldClass =
  * Small dialog for adding a task from anywhere. Enter saves and closes; Esc
  * closes (it is a native modal <dialog>).
  */
-export function QuickAddDialog({ onClose }: QuickAddDialogProps) {
+export function QuickAddDialog({ onClose, defaultDueDate = '', list }: QuickAddDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const createTask = useCreateTask();
+  const createTask = useCreateTask(list);
   const toast = useToast();
 
   const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [dueDate, setDueDate] = useState(defaultDueDate);
   const [priority, setPriority] = useState(4);
   const [projectId, setProjectId] = useState('');
   const [error, setError] = useState<string | null>(null);
