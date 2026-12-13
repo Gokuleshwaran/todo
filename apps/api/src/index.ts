@@ -1,7 +1,20 @@
 import { createApp } from './app';
+import { EnvError, loadEnv, type Env } from './config/env';
 
-const port = Number(process.env.PORT ?? 4000);
+function readEnv(): Env {
+  try {
+    return loadEnv();
+  } catch (error) {
+    if (error instanceof EnvError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
 
-createApp().listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
+const env = readEnv();
+
+createApp(env).listen(env.PORT, () => {
+  console.log(`API listening on http://localhost:${env.PORT}`);
 });
