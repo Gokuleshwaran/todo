@@ -15,7 +15,7 @@ import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { TagPicker } from '@/components/tags/TagPicker';
 import { FocusButton } from '@/components/timer/FocusButton';
 import { TimerButton } from '@/components/timer/TimerButton';
-import { formatDuration } from '@/lib/duration';
+import { TimeEntriesSection } from '@/components/timer/TimeEntriesSection';
 import { localToday } from '@/lib/dates';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
 import { RepeatControl } from './RepeatControl';
@@ -228,7 +228,6 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {task.status !== 'done' && <TimerButton task={task} withLabel />}
           {task.status !== 'done' && <FocusButton task={task} />}
-          <span className="opacity-70">Time tracked: {formatDuration(task.tracked_seconds)}</span>
         </div>
 
         <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -245,6 +244,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
         <RepeatControl value={recurrence} onChange={changeRecurrence} />
 
         <SubtaskList parentId={task.id} subtasks={task.subtasks} />
+
+        <TimeEntriesSection task={task} />
 
         <TagPicker value={tagIds} onChange={setTagIds} />
 

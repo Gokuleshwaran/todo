@@ -22,3 +22,24 @@ describe('formatClock', () => {
     expect(formatClock(59.9)).toBe('00:59');
   });
 });
+
+describe('secondsFromFields and durationError', () => {
+  it('turns hours and minutes into seconds', async () => {
+    const { secondsFromFields } = await import('../src/lib/duration');
+    expect(secondsFromFields('1', '30')).toBe(5400);
+    expect(secondsFromFields('', '45')).toBe(2700);
+    expect(secondsFromFields('2', '')).toBe(7200);
+    expect(secondsFromFields('1.5', '0')).toBeNull();
+    expect(secondsFromFields('-1', '0')).toBeNull();
+    expect(secondsFromFields('x', '0')).toBeNull();
+  });
+
+  it('accepts more than 0 and at most 24 hours', async () => {
+    const { durationError } = await import('../src/lib/duration');
+    expect(durationError(0)).toMatch(/more than 0/);
+    expect(durationError(null)).toMatch(/whole numbers/);
+    expect(durationError(86_401)).toMatch(/at most 24 hours/);
+    expect(durationError(86_400)).toBeNull();
+    expect(durationError(60)).toBeNull();
+  });
+});

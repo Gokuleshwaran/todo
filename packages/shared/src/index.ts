@@ -106,6 +106,10 @@ export {
 } from './schemas/myDay';
 export type { MyDay, MyDayQuery, MyDaySuggestion, MyDaySuggestionReason } from './schemas/myDay';
 export {
+  createTimeEntrySchema,
+  TIME_ENTRY_MAX_SECONDS,
+  timeEntryIdParamsSchema,
+  updateTimeEntrySchema,
   isCompletedPomodoro,
   listTimeEntriesQuerySchema,
   POMODORO_DEFAULT_BREAK_MINUTES,
@@ -117,6 +121,8 @@ export {
   timeEntrySchema,
 } from './schemas/timeEntry';
 export type {
+  CreateTimeEntryInput,
+  UpdateTimeEntryInput,
   ListTimeEntriesQuery,
   RunningEntry,
   StartTimerData,

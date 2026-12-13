@@ -16,3 +16,20 @@ export function formatClock(seconds: number): string {
   const tail = `${pad(minutes)}:${pad(total % 60)}`;
   return hours > 0 ? `${hours}:${tail}` : tail;
 }
+
+export const MAX_ENTRY_SECONDS = 24 * 60 * 60;
+
+/** Hours and minutes as typed into a form, in seconds; null when either is not a whole number ≥ 0. */
+export function secondsFromFields(hours: string, minutes: string): number | null {
+  const parts = [hours, minutes].map((text) => (text.trim() === '' ? 0 : Number(text)));
+  if (parts.some((value) => !Number.isInteger(value) || value < 0)) return null;
+  return (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60;
+}
+
+/** What is wrong with an entry's length, or null when it can be saved. */
+export function durationError(seconds: number | null): string | null {
+  if (seconds === null) return 'Enter whole numbers for hours and minutes.';
+  if (seconds <= 0) return 'The duration must be more than 0.';
+  if (seconds > MAX_ENTRY_SECONDS) return 'The duration can be at most 24 hours.';
+  return null;
+}

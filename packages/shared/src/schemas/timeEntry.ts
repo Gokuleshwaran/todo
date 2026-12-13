@@ -71,6 +71,38 @@ export const listTimeEntriesQuerySchema = z
     message: 'Provide task_id or date',
   });
 
+/** The longest a single entry can be: 24 hours. */
+export const TIME_ENTRY_MAX_SECONDS = 24 * 60 * 60;
+
+const durationSchema = z
+  .number()
+  .int()
+  .min(1, 'Duration must be more than 0')
+  .max(TIME_ENTRY_MAX_SECONDS, 'Duration can be at most 24 hours');
+
+/** Time added by hand; saved with kind `manual`. */
+export const createTimeEntrySchema = z.object({
+  task_id: z.uuid(),
+  /** The user's local date the time counts for. */
+  entry_date: dateStringSchema,
+  duration_seconds: durationSchema,
+});
+
+export const updateTimeEntrySchema = z
+  .object({
+    entry_date: dateStringSchema.optional(),
+    duration_seconds: durationSchema.optional(),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+
+export const timeEntryIdParamsSchema = z.object({
+  id: z.uuid('Time entry id must be a UUID'),
+});
+
+export type CreateTimeEntryInput = z.infer<typeof createTimeEntrySchema>;
+export type UpdateTimeEntryInput = z.infer<typeof updateTimeEntrySchema>;
 export type ListTimeEntriesQuery = z.infer<typeof listTimeEntriesQuerySchema>;
 
 export type TimeEntryKind = z.infer<typeof timeEntryKindSchema>;
