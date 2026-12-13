@@ -74,12 +74,17 @@ export function CalendarView() {
 
   const colorOf = (task: Task) => (task.project_id && colors.get(task.project_id)) || INBOX_COLOR;
 
+  // ISO dates compare correctly as strings.
+  const isOverdue = (task: Task) =>
+    task.status !== 'done' && today !== null && task.due_date !== null && task.due_date < today;
+
   /** A task in the grid: it can be dragged to another day. */
   function renderTask(task: Task) {
     return (
       <DraggableChip
         task={task}
         color={colorOf(task)}
+        overdue={isOverdue(task)}
         showTime={mode === 'week'}
         onOpen={() => setOpenId(task.id)}
       />
@@ -92,6 +97,7 @@ export function CalendarView() {
       <TaskChip
         task={task}
         color={colorOf(task)}
+        overdue={isOverdue(task)}
         showTime
         onOpen={() => {
           setDayDialog(null);

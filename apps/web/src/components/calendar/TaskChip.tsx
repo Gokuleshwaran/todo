@@ -7,12 +7,20 @@ interface TaskChipProps {
   /** Opens the task; left out for the copy that follows the pointer while dragging. */
   onOpen?: () => void;
   showTime?: boolean;
+  /** Due before today and not done: the title is shown in red. */
+  overdue?: boolean;
 }
 
 export const INBOX_COLOR = '#64748b';
 
 /** A task on the calendar: coloured by project, struck through once completed. */
-export function TaskChip({ task, color, onOpen, showTime = false }: TaskChipProps) {
+export function TaskChip({
+  task,
+  color,
+  onOpen,
+  showTime = false,
+  overdue = false,
+}: TaskChipProps) {
   const done = task.status === 'done';
   const time = showTime && task.due_time ? task.due_time.slice(0, 5) : null;
 
@@ -28,7 +36,14 @@ export function TaskChip({ task, color, onOpen, showTime = false }: TaskChipProp
       }
     >
       {time && <span className="shrink-0 tabular-nums opacity-70">{time}</span>}
-      <span className={'truncate ' + (done ? 'line-through' : '')}>{task.title}</span>
+      <span
+        className={
+          'truncate ' + (done ? 'line-through' : '') + (overdue ? 'font-medium text-red-600' : '')
+        }
+      >
+        {task.title}
+      </span>
+      {overdue && <span className="sr-only"> (overdue)</span>}
       {done && <span className="sr-only"> (completed)</span>}
     </button>
   );

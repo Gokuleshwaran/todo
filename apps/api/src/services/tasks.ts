@@ -257,14 +257,20 @@ async function queryTasks(
 export async function countTasks(db: SupabaseClient, query: TaskCountsQuery): Promise<TaskCounts> {
   const open = () => db.from(TABLE).select('id').is('parent_id', null).neq('status', 'done');
 
-  const [inbox, today] = await Promise.all([
+  const [inbox, today, overdue] = await Promise.all([
     open().is('project_id', null),
     open().lte('due_date', query.today),
+    open().lt('due_date', query.today),
   ]);
   if (inbox.error) throw toHttpError(inbox.error);
   if (today.error) throw toHttpError(today.error);
+  if (overdue.error) throw toHttpError(overdue.error);
 
-  return { inbox: inbox.data?.length ?? 0, today: today.data?.length ?? 0 };
+  return {
+    inbox: inbox.data?.length ?? 0,
+    today: today.data?.length ?? 0,
+    overdue: overdue.data?.length ?? 0,
+  };
 }
 
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {

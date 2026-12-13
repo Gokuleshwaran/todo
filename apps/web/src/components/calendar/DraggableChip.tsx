@@ -10,10 +10,11 @@ interface DraggableChipProps {
   color: string;
   onOpen: () => void;
   showTime?: boolean;
+  overdue?: boolean;
 }
 
 /** A calendar task that can be dragged to another day. Completed tasks stay where they are. */
-export function DraggableChip({ task, color, onOpen, showTime }: DraggableChipProps) {
+export function DraggableChip({ task, color, onOpen, showTime, overdue }: DraggableChipProps) {
   const locked = task.status === 'done' || isOptimistic(task);
   const { listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, disabled: locked });
 
@@ -23,7 +24,7 @@ export function DraggableChip({ task, color, onOpen, showTime }: DraggableChipPr
       {...listeners}
       className={'touch-none ' + (locked ? '' : 'cursor-grab ') + (isDragging ? 'opacity-40' : '')}
     >
-      <TaskChip task={task} color={color} onOpen={onOpen} showTime={showTime} />
+      <TaskChip task={task} color={color} onOpen={onOpen} showTime={showTime} overdue={overdue} />
     </div>
   );
 }

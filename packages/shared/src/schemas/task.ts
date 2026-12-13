@@ -243,6 +243,8 @@ export const taskCountsSchema = z.object({
   inbox: z.number().int().min(0),
   /** Due today or overdue. */
   today: z.number().int().min(0),
+  /** Due before today and not done. */
+  overdue: z.number().int().min(0),
 });
 
 export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
