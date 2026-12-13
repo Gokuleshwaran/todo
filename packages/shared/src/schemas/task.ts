@@ -1,0 +1,122 @@
+import { z } from 'zod';
+
+export const TASK_TITLE_MAX_LENGTH = 500;
+export const TASK_DESCRIPTION_MAX_LENGTH = 10_000;
+
+export const taskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
+
+/** 1 is the highest priority (P1); 4 means no priority. */
+export const taskPrioritySchema = z.number().int().min(1).max(4);
+
+/** A plain calendar date in the user's local day, `YYYY-MM-DD`. */
+export const dateStringSchema = z.iso.date('Use a date in YYYY-MM-DD format');
+
+/** `HH:MM`, optionally with seconds (the database returns `HH:MM:SS`). */
+export const timeStringSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Use a time in HH:MM format');
+
+export const taskSchema = z.object({
+  id: z.uuid(),
+  user_id: z.uuid(),
+  title: z.string(),
+  description: z.string().nullable(),
+  status: taskStatusSchema,
+  priority: taskPrioritySchema,
+  due_date: dateStringSchema.nullable(),
+  due_time: timeStringSchema.nullable(),
+  remind_at: z.string().nullable(),
+  reminded_at: z.string().nullable(),
+  recurrence: z.unknown().nullable(),
+  project_id: z.uuid().nullable(),
+  parent_id: z.uuid().nullable(),
+  position: z.number(),
+  my_day_date: dateStringSchema.nullable(),
+  completed_at: z.string().nullable(),
+  completed_on: dateStringSchema.nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+/** A single task as returned by `GET /tasks/:id`. */
+export const taskDetailSchema = taskSchema.extend({
+  subtask_count: z.number().int().min(0),
+});
+
+const titleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Title is required')
+  .max(TASK_TITLE_MAX_LENGTH, `Title must be at most ${TASK_TITLE_MAX_LENGTH} characters`);
+
+const descriptionSchema = z
+  .string()
+  .trim()
+  .max(TASK_DESCRIPTION_MAX_LENGTH, 'Description is too long')
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
+
+export const createTaskSchema = z
+  .object({
+    title: titleSchema,
+    description: descriptionSchema.optional(),
+    due_date: dateStringSchema.nullable().optional(),
+    due_time: timeStringSchema.nullable().optional(),
+    priority: taskPrioritySchema.optional(),
+    project_id: z.uuid().nullable().optional(),
+  })
+  .refine((value) => !value.due_time || Boolean(value.due_date), {
+    path: ['due_time'],
+    message: 'A due time needs a due date',
+  });
+
+export const updateTaskSchema = z
+  .object({
+    title: titleSchema.optional(),
+    description: descriptionSchema.optional(),
+    due_date: dateStringSchema.nullable().optional(),
+    due_time: timeStringSchema.nullable().optional(),
+    priority: taskPrioritySchema.optional(),
+    project_id: z.uuid().nullable().optional(),
+  })
+  .refine((value) => Object.values(value).some((field) => field !== undefined), {
+    message: 'Provide at least one field to update',
+  })
+  .refine((value) => !(value.due_date === null && value.due_time), {
+    path: ['due_time'],
+    message: 'A due time needs a due date',
+  });
+
+export const completeTaskSchema = z.object({
+  completed: z.boolean(),
+  /** The user's local date, used for `completed_on`. */
+  today: dateStringSchema,
+});
+
+export const taskIdParamsSchema = z.object({
+  id: z.uuid('Task id must be a UUID'),
+});
+
+export const taskListViewSchema = z.enum(['all', 'today', 'inbox', 'completed']);
+
+export const listTasksQuerySchema = z
+  .object({
+    view: taskListViewSchema.default('all'),
+    /** The user's local date; required for the `today` view. */
+    today: dateStringSchema.optional(),
+  })
+  .refine((value) => value.view !== 'today' || Boolean(value.today), {
+    path: ['today'],
+    message: 'today is required for the today view',
+  });
+
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+export type Task = z.infer<typeof taskSchema>;
+export type TaskDetail = z.infer<typeof taskDetailSchema>;
+export type CreateTaskInput = z.input<typeof createTaskSchema>;
+export type CreateTaskData = z.output<typeof createTaskSchema>;
+export type UpdateTaskInput = z.input<typeof updateTaskSchema>;
+export type UpdateTaskData = z.output<typeof updateTaskSchema>;
+export type CompleteTaskInput = z.infer<typeof completeTaskSchema>;
+export type TaskListView = z.infer<typeof taskListViewSchema>;
+export type ListTasksQuery = z.output<typeof listTasksQuerySchema>;

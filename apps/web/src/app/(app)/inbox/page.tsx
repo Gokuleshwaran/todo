@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/shell/PlaceholderPage';
+import { TaskListView } from '@/components/tasks/TaskListView';
 
 export const metadata: Metadata = {
   title: 'Inbox · Daily Work Todo',
 };
 
 export default function InboxPage() {
-  return <PlaceholderPage title="Inbox" description="Tasks without a project will appear here." />;
+  return (
+    <TaskListView
+      title="Inbox"
+      view="inbox"
+      emptyMessage="Your inbox is empty. Add a task above."
+    />
+  );
 }

@@ -9,3 +9,31 @@ export {
   signupSchema,
 } from './schemas/auth';
 export type { LoginInput, SignupInput } from './schemas/auth';
+export {
+  completeTaskSchema,
+  createTaskSchema,
+  dateStringSchema,
+  listTasksQuerySchema,
+  TASK_DESCRIPTION_MAX_LENGTH,
+  TASK_TITLE_MAX_LENGTH,
+  taskDetailSchema,
+  taskIdParamsSchema,
+  taskListViewSchema,
+  taskPrioritySchema,
+  taskSchema,
+  taskStatusSchema,
+  timeStringSchema,
+  updateTaskSchema,
+} from './schemas/task';
+export type {
+  CompleteTaskInput,
+  CreateTaskData,
+  CreateTaskInput,
+  ListTasksQuery,
+  Task,
+  TaskDetail,
+  TaskListView,
+  TaskStatus,
+  UpdateTaskData,
+  UpdateTaskInput,
+} from './schemas/task';

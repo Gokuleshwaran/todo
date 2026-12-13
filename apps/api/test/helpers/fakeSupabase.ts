@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
  * created for a user only sees and changes that user's rows.
  *
  * Supported: from(table).select() / insert() / update() / delete(), the
- * filters eq / neq / in / is, order / limit, and single / maybeSingle.
+ * filters eq / neq / in / is / lte / gte, order / limit, and single /
+ * maybeSingle. Column defaults can be registered per table with setDefaults().
  */
 
 export type Row = Record<string, unknown>;
@@ -27,6 +28,7 @@ type Predicate = (row: Row) => boolean;
 
 export class FakeDatabase {
   private readonly tables = new Map<string, Row[]>();
+  private readonly defaults = new Map<string, Row>();
 
   table(name: string): Row[] {
     let rows = this.tables.get(name);
@@ -42,6 +44,16 @@ export class FakeDatabase {
     this.table(name).push(...rows.map((row) => ({ ...row })));
   }
 
+  /** Column defaults applied on insert, standing in for the database's own defaults. */
+  setDefaults(name: string, row: Row): void {
+    this.defaults.set(name, row);
+  }
+
+  defaultsFor(name: string): Row {
+    return this.defaults.get(name) ?? {};
+  }
+
+  /** Clears every row; registered defaults are kept. */
   reset(): void {
     this.tables.clear();
   }
@@ -52,13 +64,14 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
   private payload: Row[] = [];
   private patch: Row = {};
   private readonly predicates: Predicate[] = [];
-  private sort: { column: string; ascending: boolean } | null = null;
+  private readonly sorts: { column: string; ascending: boolean; nullsFirst: boolean }[] = [];
   private max: number | null = null;
   private expectation: Expect = 'many';
 
   constructor(
     private readonly rows: Row[],
     private readonly userId: string,
+    private readonly defaults: Row = {},
   ) {}
 
   select(_columns?: string): this {
@@ -102,8 +115,22 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
     return this;
   }
 
-  order(column: string, options: { ascending?: boolean } = {}): this {
-    this.sort = { column, ascending: options.ascending ?? true };
+  /** Like Postgres comparisons, these never match a null value. */
+  lte(column: string, value: string | number): this {
+    this.predicates.push((row) => row[column] != null && (row[column] as typeof value) <= value);
+    return this;
+  }
+
+  gte(column: string, value: string | number): this {
+    this.predicates.push((row) => row[column] != null && (row[column] as typeof value) >= value);
+    return this;
+  }
+
+  /** Can be called more than once; earlier calls take precedence, as in Supabase. */
+  order(column: string, options: { ascending?: boolean; nullsFirst?: boolean } = {}): this {
+    const ascending = options.ascending ?? true;
+    // Postgres puts nulls last when ascending and first when descending.
+    this.sorts.push({ column, ascending, nullsFirst: options.nullsFirst ?? !ascending });
     return this;
   }
 
@@ -154,6 +181,7 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
           id: randomUUID(),
           created_at: now,
           updated_at: now,
+          ...this.defaults,
           ...row,
           user_id: this.userId,
         }));
@@ -180,13 +208,18 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
     }
 
     let output = result.map((row) => ({ ...row }));
-    if (this.sort) {
-      const { column, ascending } = this.sort;
+    if (this.sorts.length > 0) {
       output.sort((a, b) => {
-        const order = String(a[column] ?? '').localeCompare(String(b[column] ?? ''), undefined, {
-          numeric: true,
-        });
-        return ascending ? order : -order;
+        for (const { column, ascending, nullsFirst } of this.sorts) {
+          const left = a[column] ?? null;
+          const right = b[column] ?? null;
+          if (left === right) continue;
+          if (left === null) return nullsFirst ? -1 : 1;
+          if (right === null) return nullsFirst ? 1 : -1;
+          const order = String(left).localeCompare(String(right), undefined, { numeric: true });
+          if (order !== 0) return ascending ? order : -order;
+        }
+        return 0;
       });
     }
     if (this.max !== null) {
@@ -216,6 +249,6 @@ export interface FakeSupabaseClient {
 /** A client acting as `userId`, the way a per-request client carries the caller's token. */
 export function createFakeSupabase(db: FakeDatabase, userId: string): FakeSupabaseClient {
   return {
-    from: (table) => new FakeQuery(db.table(table), userId),
+    from: (table) => new FakeQuery(db.table(table), userId, db.defaultsFor(table)),
   };
 }
