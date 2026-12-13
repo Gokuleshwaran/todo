@@ -17,7 +17,7 @@ describe('GET /api/v1/health', () => {
 
 describe('unknown routes', () => {
   it('returns 404 in the error format', async () => {
-    const res = await request(app).get('/api/v1/does-not-exist');
+    const res = await request(app).get('/does-not-exist');
 
     expect(res.status).toBe(404);
     expect(apiErrorSchema.safeParse(res.body).success).toBe(true);
