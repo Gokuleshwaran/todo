@@ -15,10 +15,13 @@ import {
 import { toHttpError } from '../lib/dbError';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
+import { escapeLike } from '../lib/like';
 
 const TABLE = 'tasks';
 
 const TAG_LINKS = 'task_tags';
+/** The most tasks a search returns. */
+const SEARCH_LIMIT = 200;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
@@ -62,6 +65,19 @@ async function assertOwnTags(db: SupabaseClient, tagIds: string[]): Promise<void
   if ((data ?? []).length !== tagIds.length) {
     throw new HttpError(400, 'invalid_reference', 'One of the tags does not exist');
   }
+}
+
+/**
+ * The project must exist and belong to the caller. The foreign key alone is
+ * not enough: it is checked without Row Level Security, so it would accept
+ * another user's project id.
+ */
+async function assertOwnProject(db: SupabaseClient, projectId: string | null | undefined) {
+  if (!projectId) return;
+
+  const { data, error } = await db.from('projects').select('id').eq('id', projectId).maybeSingle();
+  if (error) throw toHttpError(error);
+  if (!data) throw new HttpError(400, 'invalid_reference', 'That project does not exist');
 }
 
 /** Replaces the tag set of a task. */
@@ -132,6 +148,26 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
     case 'all':
       request = request.neq('status', 'done');
       break;
+    case 'search':
+      request = request.limit(SEARCH_LIMIT);
+      break;
+  }
+
+  // Filters narrow whichever view was asked for, and can be combined.
+  if (query.search) request = request.ilike('title', `%${escapeLike(query.search)}%`);
+  if (query.project_id && query.view !== 'project') {
+    request = request.eq('project_id', query.project_id);
+  }
+  if (query.priority) request = request.eq('priority', query.priority);
+  if (query.status) request = request.eq('status', query.status);
+  if (query.from) request = request.gte('due_date', query.from);
+  if (query.to) request = request.lte('due_date', query.to);
+  if (query.tag_id) {
+    const links = await db.from(TAG_LINKS).select('task_id').eq('tag_id', query.tag_id);
+    if (links.error) throw toHttpError(links.error);
+    const taskIds = ((links.data ?? []) as { task_id: string }[]).map((link) => link.task_id);
+    if (taskIds.length === 0) return [];
+    request = request.in('id', taskIds);
   }
 
   const { data, error } = await orderFor(query.view, request);
@@ -155,6 +191,7 @@ export async function countTasks(db: SupabaseClient, query: TaskCountsQuery): Pr
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {
   // user_id, status ('todo') and priority (4) come from the column defaults.
   const { tag_ids: tagIds = [], ...fields } = input;
+  await assertOwnProject(db, fields.project_id);
   await assertOwnTags(db, tagIds);
 
   const { data, error } = await db.from(TABLE).insert(fields).select('*').single();
@@ -203,6 +240,7 @@ export async function updateTask(
     ]);
   }
 
+  await assertOwnProject(db, patch.project_id);
   if (tagIds) await assertOwnTags(db, tagIds);
 
   let row: unknown = existing;

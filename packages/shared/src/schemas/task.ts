@@ -104,6 +104,8 @@ export const taskIdParamsSchema = z.object({
   id: z.uuid('Task id must be a UUID'),
 });
 
+export const SEARCH_MAX_LENGTH = 200;
+
 /** Tasks per page in the Completed view. */
 export const COMPLETED_PAGE_SIZE = 200;
 
@@ -117,6 +119,8 @@ export const taskListViewSchema = z.enum([
   'inbox',
   'completed',
   'project',
+  // Every task, open or done; meant to be narrowed with the filters below.
+  'search',
 ]);
 
 export const listTasksQuerySchema = z
@@ -124,8 +128,18 @@ export const listTasksQuerySchema = z
     view: taskListViewSchema.default('all'),
     /** The user's local date; required for the `today` and `upcoming` views. */
     today: dateStringSchema.optional(),
-    /** Required for the `project` view. */
+    /** Required for the `project` view; a filter in the other views. */
     project_id: z.uuid().optional(),
+    /** Filter: title contains this text, ignoring case. */
+    search: z.string().trim().min(1).max(SEARCH_MAX_LENGTH).optional(),
+    /** Filter: tasks carrying this tag. */
+    tag_id: z.uuid().optional(),
+    priority: z.coerce.number().pipe(taskPrioritySchema).optional(),
+    status: taskStatusSchema.optional(),
+    /** Filter: due on or after this date. */
+    from: dateStringSchema.optional(),
+    /** Filter: due on or before this date. */
+    to: dateStringSchema.optional(),
     /** Completed view: page size. */
     limit: z.coerce.number().int().min(1).max(COMPLETED_PAGE_SIZE).optional(),
     /** Completed view: only tasks completed before this timestamp (the last one of the previous page). */
@@ -141,7 +155,14 @@ export const listTasksQuerySchema = z
   .refine((value) => value.view !== 'project' || Boolean(value.project_id), {
     path: ['project_id'],
     message: 'project_id is required for the project view',
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    path: ['to'],
+    message: 'to must not be before from',
   });
+
+/** The query of `GET /tasks`: a view plus filters that can be combined. */
+export const taskQuerySchema = listTasksQuerySchema;
 
 export const taskCountsQuerySchema = z.object({
   /** The user's local date. */

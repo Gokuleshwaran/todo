@@ -18,6 +18,7 @@ import type {
   UpdateTaskInput,
 } from '@todo/shared';
 import { apiFetch } from '@/lib/api';
+import { hasSearchFilters, searchApiQuery, type SearchFilters } from '@/lib/searchFilters';
 
 export interface TaskListParams {
   view: TaskListView;
@@ -35,6 +36,7 @@ export const taskKeys = {
   detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
   counts: (today: string | null) => [...taskKeys.all, 'counts', today] as const,
   completed: () => [...taskKeys.all, 'completed'] as const,
+  search: (query: string) => [...taskKeys.all, 'search', query] as const,
 };
 
 /** Task changes also move the per-project counts in the sidebar. */
@@ -177,6 +179,18 @@ export function useCompletedTasks() {
     // A full page means there may be older tasks.
     getNextPageParam: (lastPage) =>
       lastPage.length === COMPLETED_PAGE_SIZE ? (lastPage.at(-1)?.completed_at ?? null) : null,
+  });
+}
+
+/** Tasks matching the search page's filters. Nothing is fetched until a filter is set. */
+export function useTaskSearch(filters: SearchFilters) {
+  const query = searchApiQuery(filters);
+  return useQuery({
+    queryKey: taskKeys.search(query),
+    queryFn: () => apiFetch<Task[]>(`/tasks?${query}`),
+    enabled: hasSearchFilters(filters),
+    // Keep showing the previous results while the next search loads.
+    placeholderData: (previous) => previous,
   });
 }
 

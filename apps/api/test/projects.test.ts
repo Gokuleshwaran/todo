@@ -144,6 +144,43 @@ describe('DELETE /api/v1/projects/:id', () => {
   });
 });
 
+describe('project_id on tasks', () => {
+  it('returns 400 for an unknown project or another user’s project', async () => {
+    const bobs = await addProject({ name: "Bob's" }, BOB_AUTH);
+
+    const created = await request(app)
+      .post('/api/v1/tasks')
+      .set(ALICE_AUTH)
+      .send({ title: 'Sneaky', project_id: bobs.id });
+    expect(created.status).toBe(400);
+    expect(created.body.error.code).toBe('invalid_reference');
+    expect(db.table('tasks')).toHaveLength(0);
+
+    const task = await addTask({ title: 'Mine' });
+    const patch = (projectId: string) =>
+      request(app)
+        .patch(`/api/v1/tasks/${task.id}`)
+        .set(ALICE_AUTH)
+        .send({ project_id: projectId });
+    expect((await patch(bobs.id)).status).toBe(400);
+    expect((await patch(UNKNOWN_ID)).status).toBe(400);
+    expect(db.table('tasks')).toMatchObject([{ project_id: null }]);
+  });
+
+  it('moves a task into a project and back to the Inbox', async () => {
+    const work = await addProject({ name: 'Work' });
+    const task = await addTask({ title: 'Mine' });
+    const patch = (projectId: string | null) =>
+      request(app)
+        .patch(`/api/v1/tasks/${task.id}`)
+        .set(ALICE_AUTH)
+        .send({ project_id: projectId });
+
+    expect((await patch(work.id)).body.data.project_id).toBe(work.id);
+    expect((await patch(null)).body.data.project_id).toBeNull();
+  });
+});
+
 describe('GET /api/v1/tasks?view=project', () => {
   it('lists the open tasks of one project', async () => {
     const work = await addProject({ name: 'Work' });
