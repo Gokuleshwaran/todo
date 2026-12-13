@@ -1,5 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateTaskInput, Task, TaskListView } from '@todo/shared';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
+import type {
+  CreateTaskInput,
+  Task,
+  TaskDetail,
+  TaskListView,
+  UpdateTaskInput,
+} from '@todo/shared';
 import { apiFetch } from '@/lib/api';
 
 export interface TaskListParams {
@@ -87,6 +99,53 @@ export function useCreateTask(list?: TaskListParams) {
     onError: (_error, _input, context) => {
       if (context) queryClient.setQueryData(context.key, context.previous);
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+  });
+}
+
+type ListSnapshot = [QueryKey, Task[] | undefined][];
+
+/** Applies `change` to every cached task list and returns what was there, for rollback. */
+function changeLists(queryClient: QueryClient, change: (tasks: Task[]) => Task[]): ListSnapshot {
+  const snapshot = queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() });
+  queryClient.setQueriesData<Task[]>({ queryKey: taskKeys.lists() }, (current) =>
+    current ? change(current) : current,
+  );
+  return snapshot;
+}
+
+function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | undefined): void {
+  for (const [key, data] of snapshot ?? []) {
+    queryClient.setQueryData(key, data);
+  }
+}
+
+export function useTask(id: string | null) {
+  return useQuery({
+    queryKey: taskKeys.detail(id ?? ''),
+    queryFn: () => apiFetch<TaskDetail>(`/tasks/${id}`),
+    enabled: id !== null && !id.startsWith(OPTIMISTIC_PREFIX),
+  });
+}
+
+/** Saves edits to a task. Lists show the change at once and are restored if the save fails. */
+export function useUpdateTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: UpdateTaskInput }) =>
+      apiFetch<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }),
+    onMutate: async ({ id, patch }) => {
+      await queryClient.cancelQueries({ queryKey: taskKeys.all });
+
+      const optimistic: Partial<Task> = { ...patch };
+      if (patch.due_date === null) optimistic.due_time = null;
+
+      return changeLists(queryClient, (tasks) =>
+        tasks.map((task) => (task.id === id ? { ...task, ...optimistic } : task)),
+      );
+    },
+    onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
     onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }

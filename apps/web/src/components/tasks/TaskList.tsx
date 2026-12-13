@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import type { Task } from '@todo/shared';
+import { useLocalToday } from '@/hooks/useLocalToday';
+import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskRow } from './TaskRow';
 
 interface TaskListProps {
@@ -12,6 +15,9 @@ interface TaskListProps {
 }
 
 export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: TaskListProps) {
+  const today = useLocalToday();
+  const [openId, setOpenId] = useState<string | null>(null);
+
   if (isLoading) {
     return (
       <p role="status" className="py-4 text-sm opacity-70">
@@ -35,11 +41,23 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
     return <p className="py-4 text-sm opacity-70">{emptyMessage}</p>;
   }
 
+  const openTask = tasks.find((task) => task.id === openId);
+
   return (
-    <ul>
-      {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} />
-      ))}
-    </ul>
+    <>
+      <ul>
+        {tasks.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            today={today}
+            onOpen={(opened) => setOpenId(opened.id)}
+          />
+        ))}
+      </ul>
+      {openTask && (
+        <TaskDetailDialog key={openTask.id} task={openTask} onClose={() => setOpenId(null)} />
+      )}
+    </>
   );
 }
