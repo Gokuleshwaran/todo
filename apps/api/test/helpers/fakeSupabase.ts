@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
  * created for a user only sees and changes that user's rows.
  *
  * Supported: from(table).select() / insert() / update() / delete(), the
- * filters eq / neq / in / is / lte / gte, order / limit, and single /
+ * filters eq / neq / in / is / ilike / lt / lte / gte, order / limit, and single /
  * maybeSingle. Column defaults can be registered per table with setDefaults().
  */
 
@@ -115,9 +115,35 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
     return this;
   }
 
+  /** Case-insensitive LIKE: % is any text, _ is one character, backslash escapes either. */
+  ilike(column: string, pattern: string): this {
+    let source = '';
+    for (let index = 0; index < pattern.length; index += 1) {
+      const char = pattern.charAt(index);
+      if (char === '\\' && index + 1 < pattern.length) {
+        index += 1;
+        source += pattern.charAt(index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      } else if (char === '%') {
+        source += '.*';
+      } else if (char === '_') {
+        source += '.';
+      } else {
+        source += char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+    }
+    const matcher = new RegExp(`^${source}$`, 'is');
+    this.predicates.push((row) => typeof row[column] === 'string' && matcher.test(row[column]));
+    return this;
+  }
+
   /** Like Postgres comparisons, these never match a null value. */
   lte(column: string, value: string | number): this {
     this.predicates.push((row) => row[column] != null && (row[column] as typeof value) <= value);
+    return this;
+  }
+
+  lt(column: string, value: string | number): this {
+    this.predicates.push((row) => row[column] != null && (row[column] as typeof value) < value);
     return this;
   }
 

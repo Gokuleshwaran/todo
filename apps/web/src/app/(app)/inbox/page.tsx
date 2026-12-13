@@ -6,11 +6,5 @@ export const metadata: Metadata = {
 };
 
 export default function InboxPage() {
-  return (
-    <TaskListView
-      title="Inbox"
-      view="inbox"
-      emptyMessage="Your inbox is empty. Add a task above."
-    />
-  );
+  return <TaskListView title="Inbox" view="inbox" emptyMessage="Inbox is clear." />;
 }

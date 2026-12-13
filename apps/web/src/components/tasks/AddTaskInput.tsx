@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { TASK_TITLE_MAX_LENGTH, type CreateTaskInput } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useCreateTask, type TaskListParams } from '@/hooks/useTasks';
@@ -10,9 +10,14 @@ interface AddTaskInputProps {
   list: TaskListParams;
   /** Fields the view adds to every new task, such as today's date or a project. */
   defaults?: Omit<CreateTaskInput, 'title'>;
+  /** Accessible name of the field; say which day or list when a page has several. */
+  label?: string;
 }
 
-export function AddTaskInput({ list, defaults }: AddTaskInputProps) {
+export function AddTaskInput({ list, defaults, label = 'Add task' }: AddTaskInputProps) {
+  // A page can hold several of these (one per day in Upcoming), so ids must be unique.
+  const inputId = useId();
+  const errorId = `${inputId}-error`;
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
   const createTask = useCreateTask(list);
@@ -48,11 +53,11 @@ export function AddTaskInput({ list, defaults }: AddTaskInputProps) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-1">
       <div className="flex gap-2">
-        <label htmlFor="add-task" className="sr-only">
-          Add task
+        <label htmlFor={inputId} className="sr-only">
+          {label}
         </label>
         <input
-          id="add-task"
+          id={inputId}
           value={title}
           onChange={(event) => {
             setTitle(event.target.value);
@@ -61,7 +66,7 @@ export function AddTaskInput({ list, defaults }: AddTaskInputProps) {
           placeholder="Add task"
           autoComplete="off"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'add-task-error' : undefined}
+          aria-describedby={error ? errorId : undefined}
           className="min-w-0 flex-1 rounded-md border border-foreground/20 bg-transparent px-3 py-2 text-sm outline-none focus:border-foreground/60 aria-[invalid=true]:border-red-500"
         />
         <button
@@ -72,7 +77,7 @@ export function AddTaskInput({ list, defaults }: AddTaskInputProps) {
         </button>
       </div>
       {error && (
-        <p id="add-task-error" className="text-sm text-red-600">
+        <p id={errorId} className="text-sm text-red-600">
           {error}
         </p>
       )}

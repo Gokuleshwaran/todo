@@ -101,6 +101,24 @@ describe('GET /api/v1/tasks', () => {
     ]);
   });
 
+  it('today view sorts by priority, then due time, with untimed tasks last', async () => {
+    await add({ title: 'P4 early', due_date: '2026-12-13', due_time: '08:00' });
+    await add({ title: 'P1 no time', due_date: '2026-12-13', priority: 1 });
+    await add({ title: 'P1 late', due_date: '2026-12-13', due_time: '17:00', priority: 1 });
+    await add({ title: 'P1 early', due_date: '2026-12-13', due_time: '09:00', priority: 1 });
+    await add({ title: 'P2 overdue', due_date: '2026-12-10', priority: 2 });
+
+    const res = await request(app).get('/api/v1/tasks?view=today&today=2026-12-13').set(ALICE_AUTH);
+
+    expect(res.body.data.map((task: { title: string }) => task.title)).toEqual([
+      'P1 early',
+      'P1 late',
+      'P1 no time',
+      'P2 overdue',
+      'P4 early',
+    ]);
+  });
+
   it('inbox view returns tasks without a project', async () => {
     await add({ title: 'Loose' });
     db.seed('tasks', [

@@ -3,16 +3,19 @@ import {
   completeTaskSchema,
   createTaskSchema,
   listTasksQuerySchema,
+  taskCountsQuerySchema,
   taskIdParamsSchema,
   updateTaskSchema,
   type CompleteTaskInput,
   type CreateTaskData,
   type ListTasksQuery,
+  type TaskCountsQuery,
   type UpdateTaskData,
 } from '@todo/shared';
 import { getAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import {
+  countTasks,
   createTask,
   deleteTask,
   getTask,
@@ -26,6 +29,13 @@ export const tasksRouter = Router();
 tasksRouter.get('/tasks', validate({ query: listTasksQuerySchema }), async (req, res) => {
   const { supabase } = getAuth(req);
   const data = await listTasks(supabase, req.query as unknown as ListTasksQuery);
+  res.json({ data });
+});
+
+// Registered before /tasks/:id so "counts" is not read as a task id.
+tasksRouter.get('/tasks/counts', validate({ query: taskCountsQuerySchema }), async (req, res) => {
+  const { supabase } = getAuth(req);
+  const data = await countTasks(supabase, req.query as unknown as TaskCountsQuery);
   res.json({ data });
 });
 

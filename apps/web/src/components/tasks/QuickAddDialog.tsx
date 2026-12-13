@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createTaskSchema, TASK_TITLE_MAX_LENGTH, type CreateTaskInput } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useCreateTask } from '@/hooks/useTasks';
+import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
 
 interface QuickAddDialogProps {
@@ -26,6 +27,7 @@ export function QuickAddDialog({ onClose }: QuickAddDialogProps) {
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [priority, setPriority] = useState(4);
+  const [projectId, setProjectId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export function QuickAddDialog({ onClose }: QuickAddDialogProps) {
 
     const input: CreateTaskInput = { title, priority };
     if (dueDate) input.due_date = dueDate;
+    if (projectId) input.project_id = projectId;
 
     const parsed = createTaskSchema.safeParse(input);
     if (!parsed.success) {
@@ -130,10 +133,12 @@ export function QuickAddDialog({ onClose }: QuickAddDialogProps) {
           <label htmlFor="quick-add-project" className="text-sm font-medium">
             Project
           </label>
-          {/* Projects do not exist yet (TODO-24), so Inbox is the only choice for now. */}
-          <select id="quick-add-project" disabled value="" className={fieldClass}>
-            <option value="">Inbox (no project)</option>
-          </select>
+          <ProjectSelect
+            id="quick-add-project"
+            value={projectId}
+            onChange={setProjectId}
+            className={fieldClass}
+          />
         </div>
 
         <div className="flex justify-end gap-2">

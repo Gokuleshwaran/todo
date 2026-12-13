@@ -9,6 +9,8 @@ import {
 } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUpdateTask } from '@/hooks/useTasks';
+import { ProjectSelect } from '@/components/projects/ProjectSelect';
+import { TagPicker } from '@/components/tags/TagPicker';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
 
 interface TaskDetailDialogProps {
@@ -36,6 +38,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
   const [dueDate, setDueDate] = useState(task.due_date ?? '');
   const [dueTime, setDueTime] = useState(task.due_time?.slice(0, 5) ?? '');
   const [priority, setPriority] = useState(task.priority);
+  const [projectId, setProjectId] = useState(task.project_id ?? '');
+  const [tagIds, setTagIds] = useState(task.tag_ids);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +61,10 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
     if (dueDate !== (task.due_date ?? '')) patch.due_date = dueDate || null;
     if (dueTime !== (task.due_time?.slice(0, 5) ?? '')) patch.due_time = dueTime || null;
     if (priority !== task.priority) patch.priority = priority;
+    if (projectId !== (task.project_id ?? '')) patch.project_id = projectId || null;
+    const sameTags =
+      tagIds.length === task.tag_ids.length && tagIds.every((id) => task.tag_ids.includes(id));
+    if (!sameTags) patch.tag_ids = tagIds;
     // Clearing the due date also clears the due time.
     if (!dueDate && task.due_time) patch.due_time = null;
 
@@ -178,12 +186,16 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
             <label htmlFor="task-project" className="text-sm font-medium">
               Project
             </label>
-            {/* Projects do not exist yet (TODO-24), so Inbox is the only choice for now. */}
-            <select id="task-project" disabled value="" className={fieldClass}>
-              <option value="">Inbox (no project)</option>
-            </select>
+            <ProjectSelect
+              id="task-project"
+              value={projectId}
+              onChange={setProjectId}
+              className={fieldClass}
+            />
           </div>
         </div>
+
+        <TagPicker value={tagIds} onChange={setTagIds} />
 
         {error && (
           <p role="alert" className="text-sm text-red-600">

@@ -29,7 +29,7 @@ export function QuickAddButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="q"
-        className="mr-auto flex items-center gap-2 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background"
+        className="flex items-center gap-2 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background"
       >
         <span aria-hidden="true">+</span>
         <span>Quick add</span>

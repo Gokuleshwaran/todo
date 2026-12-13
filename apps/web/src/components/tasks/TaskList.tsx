@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useLocalToday } from '@/hooks/useLocalToday';
-import { useCompleteTask } from '@/hooks/useTasks';
+import { useCompleteTask, useUpdateTask } from '@/hooks/useTasks';
 import { DeleteTaskDialog } from './DeleteTaskDialog';
 import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskRow } from './TaskRow';
@@ -15,13 +15,26 @@ interface TaskListProps {
   isError: boolean;
   onRetry: () => void;
   emptyMessage: string;
+  /** Rows offer "Reschedule to today" (used for overdue tasks). */
+  canReschedule?: boolean;
+  /** Extra details per row, shown after the title. */
+  renderMeta?: (task: Task) => ReactNode;
 }
 
-export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: TaskListProps) {
+export function TaskList({
+  tasks,
+  isLoading,
+  isError,
+  onRetry,
+  emptyMessage,
+  canReschedule = false,
+  renderMeta,
+}: TaskListProps) {
   const today = useLocalToday();
   const [openId, setOpenId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const completeTask = useCompleteTask();
+  const updateTask = useUpdateTask();
   const toast = useToast();
 
   function setCompleted(task: Task, completed: boolean, offerUndo: boolean) {
@@ -44,6 +57,22 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
               ? 'Could not complete the task. It is back in your list.'
               : 'Could not reopen the task.',
           }),
+      },
+    );
+  }
+
+  function setDueDate(task: Task, dueDate: string | null, offerUndo: boolean) {
+    updateTask.mutate(
+      { id: task.id, patch: { due_date: dueDate } },
+      {
+        onSuccess: () => {
+          if (!offerUndo) return;
+          toast({
+            message: 'Moved to today.',
+            action: { label: 'Undo', onClick: () => setDueDate(task, task.due_date, false) },
+          });
+        },
+        onError: () => toast({ tone: 'error', message: 'Could not reschedule the task.' }),
       },
     );
   }
@@ -85,6 +114,10 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
             onOpen={(opened) => setOpenId(opened.id)}
             onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
             onDelete={(target) => setDeleteId(target.id)}
+            meta={renderMeta?.(task)}
+            onReschedule={
+              canReschedule && today ? (target) => setDueDate(target, today, true) : undefined
+            }
           />
         ))}
       </ul>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagIdsSchema } from './tag';
 
 export const TASK_TITLE_MAX_LENGTH = 500;
 export const TASK_DESCRIPTION_MAX_LENGTH = 10_000;
@@ -34,6 +35,8 @@ export const taskSchema = z.object({
   my_day_date: dateStringSchema.nullable(),
   completed_at: z.string().nullable(),
   completed_on: dateStringSchema.nullable(),
+  /** Ids of the tags on this task. */
+  tag_ids: z.array(z.uuid()),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -64,6 +67,8 @@ export const createTaskSchema = z
     due_time: timeStringSchema.nullable().optional(),
     priority: taskPrioritySchema.optional(),
     project_id: z.uuid().nullable().optional(),
+    /** Replaces the task's whole tag set. */
+    tag_ids: tagIdsSchema.optional(),
   })
   .refine((value) => !value.due_time || Boolean(value.due_date), {
     path: ['due_time'],
@@ -78,6 +83,8 @@ export const updateTaskSchema = z
     due_time: timeStringSchema.nullable().optional(),
     priority: taskPrioritySchema.optional(),
     project_id: z.uuid().nullable().optional(),
+    /** Replaces the task's whole tag set. */
+    tag_ids: tagIdsSchema.optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), {
     message: 'Provide at least one field to update',
@@ -97,19 +104,80 @@ export const taskIdParamsSchema = z.object({
   id: z.uuid('Task id must be a UUID'),
 });
 
-export const taskListViewSchema = z.enum(['all', 'today', 'inbox', 'completed']);
+export const SEARCH_MAX_LENGTH = 200;
+
+/** Tasks per page in the Completed view. */
+export const COMPLETED_PAGE_SIZE = 200;
+
+/** How many days the Upcoming view covers, starting with today. */
+export const UPCOMING_DAYS = 7;
+
+export const taskListViewSchema = z.enum([
+  'all',
+  'today',
+  'upcoming',
+  'inbox',
+  'completed',
+  'project',
+  // Every task, open or done; meant to be narrowed with the filters below.
+  'search',
+]);
 
 export const listTasksQuerySchema = z
   .object({
     view: taskListViewSchema.default('all'),
-    /** The user's local date; required for the `today` view. */
+    /** The user's local date; required for the `today` and `upcoming` views. */
     today: dateStringSchema.optional(),
+    /** Required for the `project` view; a filter in the other views. */
+    project_id: z.uuid().optional(),
+    /** Filter: title contains this text, ignoring case. */
+    search: z.string().trim().min(1).max(SEARCH_MAX_LENGTH).optional(),
+    /** Filter: tasks carrying this tag. */
+    tag_id: z.uuid().optional(),
+    priority: z.coerce.number().pipe(taskPrioritySchema).optional(),
+    status: taskStatusSchema.optional(),
+    /** Filter: due on or after this date. */
+    from: dateStringSchema.optional(),
+    /** Filter: due on or before this date. */
+    to: dateStringSchema.optional(),
+    /** Completed view: page size. */
+    limit: z.coerce.number().int().min(1).max(COMPLETED_PAGE_SIZE).optional(),
+    /** Completed view: only tasks completed before this timestamp (the last one of the previous page). */
+    before: z
+      .string()
+      .refine((value) => !Number.isNaN(Date.parse(value)), 'before must be a timestamp')
+      .optional(),
   })
-  .refine((value) => value.view !== 'today' || Boolean(value.today), {
+  .refine((value) => !['today', 'upcoming'].includes(value.view) || Boolean(value.today), {
     path: ['today'],
-    message: 'today is required for the today view',
+    message: 'today is required for this view',
+  })
+  .refine((value) => value.view !== 'project' || Boolean(value.project_id), {
+    path: ['project_id'],
+    message: 'project_id is required for the project view',
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    path: ['to'],
+    message: 'to must not be before from',
   });
 
+/** The query of `GET /tasks`: a view plus filters that can be combined. */
+export const taskQuerySchema = listTasksQuerySchema;
+
+export const taskCountsQuerySchema = z.object({
+  /** The user's local date. */
+  today: dateStringSchema,
+});
+
+/** Open top-level tasks per view, for the sidebar badges. */
+export const taskCountsSchema = z.object({
+  inbox: z.number().int().min(0),
+  /** Due today or overdue. */
+  today: z.number().int().min(0),
+});
+
+export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
+export type TaskCounts = z.infer<typeof taskCountsSchema>;
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

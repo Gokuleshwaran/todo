@@ -1,20 +1,122 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  COMPLETED_PAGE_SIZE,
   taskSchema,
+  UPCOMING_DAYS,
   type CompleteTaskInput,
   type CreateTaskData,
   type ListTasksQuery,
   type Task,
+  type TaskCounts,
+  type TaskCountsQuery,
   type TaskDetail,
   type UpdateTaskData,
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
+import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
+import { escapeLike } from '../lib/like';
 
 const TABLE = 'tasks';
 
-function parseTask(row: unknown): Task {
-  return taskSchema.parse(row);
+const TAG_LINKS = 'task_tags';
+/** The most tasks a search returns. */
+const SEARCH_LIMIT = 200;
+
+type TaskRow = Record<string, unknown> & { id: string };
+
+function parseTask(row: unknown, tagIds: string[]): Task {
+  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds });
+}
+
+/** Tag ids per task id, for the given tasks. */
+async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<string, string[]>> {
+  const byTask = new Map<string, string[]>();
+  if (taskIds.length === 0) return byTask;
+
+  const { data, error } = await db
+    .from(TAG_LINKS)
+    .select('task_id, tag_id')
+    .in('task_id', taskIds)
+    .order('created_at', { ascending: true });
+  if (error) throw toHttpError(error);
+
+  for (const link of (data ?? []) as { task_id: string; tag_id: string }[]) {
+    byTask.set(link.task_id, [...(byTask.get(link.task_id) ?? []), link.tag_id]);
+  }
+  return byTask;
+}
+
+async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
+  const taskRows = rows as TaskRow[];
+  const byTask = await tagIdsByTask(
+    db,
+    taskRows.map((row) => row.id),
+  );
+  return taskRows.map((row) => parseTask(row, byTask.get(row.id) ?? []));
+}
+
+/** Every tag must exist and belong to the caller (Row Level Security hides the others). */
+async function assertOwnTags(db: SupabaseClient, tagIds: string[]): Promise<void> {
+  if (tagIds.length === 0) return;
+
+  const { data, error } = await db.from('tags').select('id').in('id', tagIds);
+  if (error) throw toHttpError(error);
+  if ((data ?? []).length !== tagIds.length) {
+    throw new HttpError(400, 'invalid_reference', 'One of the tags does not exist');
+  }
+}
+
+/**
+ * The project must exist and belong to the caller. The foreign key alone is
+ * not enough: it is checked without Row Level Security, so it would accept
+ * another user's project id.
+ */
+async function assertOwnProject(db: SupabaseClient, projectId: string | null | undefined) {
+  if (!projectId) return;
+
+  const { data, error } = await db.from('projects').select('id').eq('id', projectId).maybeSingle();
+  if (error) throw toHttpError(error);
+  if (!data) throw new HttpError(400, 'invalid_reference', 'That project does not exist');
+}
+
+/** Replaces the tag set of a task. */
+async function setTaskTags(db: SupabaseClient, taskId: string, tagIds: string[]): Promise<void> {
+  const removed = await db.from(TAG_LINKS).delete().eq('task_id', taskId);
+  if (removed.error) throw toHttpError(removed.error);
+  if (tagIds.length === 0) return;
+
+  const added = await db
+    .from(TAG_LINKS)
+    .insert(tagIds.map((tagId) => ({ task_id: taskId, tag_id: tagId })));
+  if (added.error) throw toHttpError(added.error);
+}
+
+type TaskListRequest = ReturnType<ReturnType<SupabaseClient['from']>['select']>;
+
+function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskListRequest {
+  switch (view) {
+    case 'completed':
+      return request.order('completed_at', { ascending: false });
+    case 'today':
+      // Most important first; within a priority the oldest date, then the earliest time.
+      return request
+        .order('priority', { ascending: true })
+        .order('due_date', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+    case 'upcoming':
+      return request
+        .order('due_date', { ascending: true })
+        .order('priority', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+    default:
+      return request
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true });
+  }
 }
 
 /** Top-level tasks for a list view. Row Level Security limits them to the caller. */
@@ -26,35 +128,78 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
       // Due today or earlier, so overdue tasks are included.
       request = request.neq('status', 'done').lte('due_date', query.today ?? '');
       break;
+    case 'upcoming':
+      request = request
+        .neq('status', 'done')
+        .gte('due_date', query.today ?? '')
+        .lte('due_date', addDays(query.today ?? '', UPCOMING_DAYS - 1));
+      break;
     case 'inbox':
       request = request.neq('status', 'done').is('project_id', null);
       break;
+    case 'project':
+      request = request.neq('status', 'done').eq('project_id', query.project_id ?? '');
+      break;
     case 'completed':
       request = request.eq('status', 'done');
+      if (query.before) request = request.lt('completed_at', query.before);
+      request = request.limit(query.limit ?? COMPLETED_PAGE_SIZE);
       break;
     case 'all':
       request = request.neq('status', 'done');
       break;
+    case 'search':
+      request = request.limit(SEARCH_LIMIT);
+      break;
   }
 
-  const ordered =
-    query.view === 'completed'
-      ? request.order('completed_at', { ascending: false })
-      : request
-          .order('due_date', { ascending: true, nullsFirst: false })
-          .order('position', { ascending: true })
-          .order('created_at', { ascending: true });
+  // Filters narrow whichever view was asked for, and can be combined.
+  if (query.search) request = request.ilike('title', `%${escapeLike(query.search)}%`);
+  if (query.project_id && query.view !== 'project') {
+    request = request.eq('project_id', query.project_id);
+  }
+  if (query.priority) request = request.eq('priority', query.priority);
+  if (query.status) request = request.eq('status', query.status);
+  if (query.from) request = request.gte('due_date', query.from);
+  if (query.to) request = request.lte('due_date', query.to);
+  if (query.tag_id) {
+    const links = await db.from(TAG_LINKS).select('task_id').eq('tag_id', query.tag_id);
+    if (links.error) throw toHttpError(links.error);
+    const taskIds = ((links.data ?? []) as { task_id: string }[]).map((link) => link.task_id);
+    if (taskIds.length === 0) return [];
+    request = request.in('id', taskIds);
+  }
 
-  const { data, error } = await ordered;
+  const { data, error } = await orderFor(query.view, request);
   if (error) throw toHttpError(error);
-  return (data ?? []).map(parseTask);
+  return withTags(db, data ?? []);
+}
+
+export async function countTasks(db: SupabaseClient, query: TaskCountsQuery): Promise<TaskCounts> {
+  const open = () => db.from(TABLE).select('id').is('parent_id', null).neq('status', 'done');
+
+  const [inbox, today] = await Promise.all([
+    open().is('project_id', null),
+    open().lte('due_date', query.today),
+  ]);
+  if (inbox.error) throw toHttpError(inbox.error);
+  if (today.error) throw toHttpError(today.error);
+
+  return { inbox: inbox.data?.length ?? 0, today: today.data?.length ?? 0 };
 }
 
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {
   // user_id, status ('todo') and priority (4) come from the column defaults.
-  const { data, error } = await db.from(TABLE).insert(input).select('*').single();
+  const { tag_ids: tagIds = [], ...fields } = input;
+  await assertOwnProject(db, fields.project_id);
+  await assertOwnTags(db, tagIds);
+
+  const { data, error } = await db.from(TABLE).insert(fields).select('*').single();
   if (error) throw toHttpError(error);
-  return parseTask(data);
+
+  const row = data as TaskRow;
+  await setTaskTags(db, row.id, tagIds);
+  return parseTask(row, tagIds);
 }
 
 async function findTask(db: SupabaseClient, id: string): Promise<Task> {
@@ -62,7 +207,9 @@ async function findTask(db: SupabaseClient, id: string): Promise<Task> {
   if (error) throw toHttpError(error);
   // Another user's task is invisible under Row Level Security, so it is a 404 too.
   if (!data) throw new HttpError(404, 'task_not_found', 'Task not found');
-  return parseTask(data);
+  const [task] = await withTags(db, [data]);
+  if (!task) throw new HttpError(404, 'task_not_found', 'Task not found');
+  return task;
 }
 
 export async function getTask(db: SupabaseClient, id: string): Promise<TaskDetail> {
@@ -80,7 +227,7 @@ export async function updateTask(
   input: UpdateTaskData,
 ): Promise<Task> {
   const existing = await findTask(db, id);
-  const patch: UpdateTaskData = { ...input };
+  const { tag_ids: tagIds, ...patch } = input;
 
   // A time only makes sense with a date: clearing the date clears the time.
   if (patch.due_date === null) {
@@ -93,9 +240,19 @@ export async function updateTask(
     ]);
   }
 
-  const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
-  if (error) throw toHttpError(error);
-  return parseTask(data);
+  await assertOwnProject(db, patch.project_id);
+  if (tagIds) await assertOwnTags(db, tagIds);
+
+  let row: unknown = existing;
+  // A request that only changes tags has no task columns to update.
+  if (Object.keys(patch).length > 0) {
+    const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
+    if (error) throw toHttpError(error);
+    row = data;
+  }
+
+  if (tagIds) await setTaskTags(db, id, tagIds);
+  return parseTask(row, tagIds ?? existing.tag_ids);
 }
 
 /**
@@ -131,7 +288,7 @@ export async function setTaskCompleted(
     .select('*')
     .single();
   if (error) throw toHttpError(error);
-  return parseTask(data);
+  return parseTask(data, existing.tag_ids);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */
