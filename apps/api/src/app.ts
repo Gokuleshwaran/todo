@@ -2,10 +2,18 @@ import cors from 'cors';
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
 import type { Env } from './config/env';
+import { createRequestClient, createTokenVerifier } from './lib/supabase';
+import { requireAuth, type AuthDeps } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { healthRouter } from './routes/health';
 
-export function createApp(env: Env): Express {
+/** `deps` exists so tests can replace token verification and the Supabase client. */
+export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
+  const authDeps: AuthDeps = {
+    verifyToken: deps.verifyToken ?? createTokenVerifier(env),
+    createClient: deps.createClient ?? ((token) => createRequestClient(env, token)),
+  };
+
   const app = express();
 
   app.disable('x-powered-by');
@@ -14,7 +22,9 @@ export function createApp(env: Env): Express {
   app.use(express.json());
 
   const v1 = Router();
+  // Public routes go before requireAuth; everything after it needs a valid token.
   v1.use(healthRouter);
+  v1.use(requireAuth(authDeps));
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);
