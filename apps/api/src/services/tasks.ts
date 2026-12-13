@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   taskSchema,
+  UPCOMING_DAYS,
   type CompleteTaskInput,
   type CreateTaskData,
   type ListTasksQuery,
@@ -11,6 +12,7 @@ import {
   type UpdateTaskData,
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
+import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 
 const TABLE = 'tasks';
@@ -86,6 +88,12 @@ function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskL
         .order('due_date', { ascending: true })
         .order('due_time', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: true });
+    case 'upcoming':
+      return request
+        .order('due_date', { ascending: true })
+        .order('priority', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
     default:
       return request
         .order('due_date', { ascending: true, nullsFirst: false })
@@ -102,6 +110,12 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
     case 'today':
       // Due today or earlier, so overdue tasks are included.
       request = request.neq('status', 'done').lte('due_date', query.today ?? '');
+      break;
+    case 'upcoming':
+      request = request
+        .neq('status', 'done')
+        .gte('due_date', query.today ?? '')
+        .lte('due_date', addDays(query.today ?? '', UPCOMING_DAYS - 1));
       break;
     case 'inbox':
       request = request.neq('status', 'done').is('project_id', null);

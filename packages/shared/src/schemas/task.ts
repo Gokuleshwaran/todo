@@ -104,24 +104,34 @@ export const taskIdParamsSchema = z.object({
   id: z.uuid('Task id must be a UUID'),
 });
 
-export const taskListViewSchema = z.enum(['all', 'today', 'inbox', 'completed', 'project']);
+export const taskListViewSchema = z.enum([
+  'all',
+  'today',
+  'upcoming',
+  'inbox',
+  'completed',
+  'project',
+]);
 
 export const listTasksQuerySchema = z
   .object({
     view: taskListViewSchema.default('all'),
-    /** The user's local date; required for the `today` view. */
+    /** The user's local date; required for the `today` and `upcoming` views. */
     today: dateStringSchema.optional(),
     /** Required for the `project` view. */
     project_id: z.uuid().optional(),
   })
-  .refine((value) => value.view !== 'today' || Boolean(value.today), {
+  .refine((value) => !['today', 'upcoming'].includes(value.view) || Boolean(value.today), {
     path: ['today'],
-    message: 'today is required for the today view',
+    message: 'today is required for this view',
   })
   .refine((value) => value.view !== 'project' || Boolean(value.project_id), {
     path: ['project_id'],
     message: 'project_id is required for the project view',
   });
+
+/** How many days the Upcoming view covers, starting with today. */
+export const UPCOMING_DAYS = 7;
 
 export const taskCountsQuerySchema = z.object({
   /** The user's local date. */
