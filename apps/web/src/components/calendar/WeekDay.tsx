@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useDroppable } from '@dnd-kit/core';
 import { format, parseISO } from 'date-fns';
 import type { Task } from '@todo/shared';
 import { AddTaskInput } from '@/components/tasks/AddTaskInput';
@@ -17,13 +18,19 @@ interface WeekDayProps {
 
 /** One day column of the week view: every task of the day, and an input to add one. */
 export function WeekDay({ date, tasks, isToday, list, renderTask }: WeekDayProps) {
+  // A task dragged here gets this day as its due date.
+  const { setNodeRef, isOver } = useDroppable({ id: date });
   const day = parseISO(date);
   const headingId = `week-day-${date}`;
 
   return (
     <section
+      ref={setNodeRef}
       aria-labelledby={headingId}
-      className="flex min-h-72 min-w-0 flex-col gap-2 border-b border-r border-foreground/10 p-2"
+      className={
+        'flex min-h-72 min-w-0 flex-col gap-2 border-b border-r border-foreground/10 p-2 ' +
+        (isOver ? 'bg-foreground/15 outline outline-2 -outline-offset-2 outline-foreground/60' : '')
+      }
     >
       <h2
         id={headingId}

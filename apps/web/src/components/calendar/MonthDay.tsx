@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useDroppable } from '@dnd-kit/core';
 import { format, parseISO } from 'date-fns';
 import type { Task } from '@todo/shared';
 
@@ -28,18 +29,24 @@ export function MonthDay({
   onAdd,
   onShowAll,
 }: MonthDayProps) {
+  // A task dragged here gets this day as its due date.
+  const { setNodeRef, isOver } = useDroppable({ id: date });
   const day = parseISO(date);
   const hidden = tasks.length - MONTH_DAY_LIMIT;
 
   return (
     <div
+      ref={setNodeRef}
       onClick={(event) => {
         // Only the cell's own empty space; clicks on tasks and buttons are theirs.
         if (event.target === event.currentTarget) onAdd(date);
       }}
       className={
         'flex min-h-28 cursor-pointer flex-col gap-1 border-b border-r border-foreground/10 p-1 ' +
-        (inMonth ? '' : 'bg-foreground/5')
+        (isOver
+          ? 'bg-foreground/15 outline outline-2 -outline-offset-2 outline-foreground/60'
+          : '') +
+        (inMonth || isOver ? '' : 'bg-foreground/5')
       }
     >
       <button

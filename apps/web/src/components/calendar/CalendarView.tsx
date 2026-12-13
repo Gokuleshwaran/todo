@@ -1,13 +1,23 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
 import type { Task } from '@todo/shared';
 import { DeleteTaskDialog } from '@/components/tasks/DeleteTaskDialog';
 import { QuickAddDialog } from '@/components/tasks/QuickAddDialog';
 import { TaskDetailDialog } from '@/components/tasks/TaskDetailDialog';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useProjects } from '@/hooks/useProjects';
-import { useTasks, type TaskListParams } from '@/hooks/useTasks';
+import { useTasks, useUpdateTask, type TaskListParams } from '@/hooks/useTasks';
+import { useToast } from '@/components/ui/ToastProvider';
+import { dayHeading } from '@/lib/dates';
 import { useStoredValue } from '@/hooks/useStoredValue';
 import {
   monthGrid,
@@ -19,6 +29,7 @@ import {
   weekTitle,
 } from '@/lib/calendar';
 import { DayTasksDialog } from './DayTasksDialog';
+import { DraggableChip } from './DraggableChip';
 import { MonthGrid } from './MonthGrid';
 import { INBOX_COLOR, TaskChip } from './TaskChip';
 import { WeekGrid } from './WeekGrid';
@@ -49,6 +60,11 @@ export function CalendarView() {
   const list: TaskListParams = { view: 'calendar', from: days[0], to: days.at(-1) };
   const tasks = useTasks(list, { enabled: days.length > 0 });
   const projects = useProjects();
+  const updateTask = useUpdateTask();
+  const toast = useToast();
+  const [dragId, setDragId] = useState<string | null>(null);
+  // A small distance before a drag starts keeps clicks on a task working.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const byDay = useMemo(() => tasksByDay(tasks.data ?? []), [tasks.data]);
   const colors = useMemo(
@@ -56,17 +72,52 @@ export function CalendarView() {
     [projects.data],
   );
 
+  const colorOf = (task: Task) => (task.project_id && colors.get(task.project_id)) || INBOX_COLOR;
+
+  /** A task in the grid: it can be dragged to another day. */
   function renderTask(task: Task) {
+    return (
+      <DraggableChip
+        task={task}
+        color={colorOf(task)}
+        showTime={mode === 'week'}
+        onOpen={() => setOpenId(task.id)}
+      />
+    );
+  }
+
+  /** A task in the day dialog, which sits above the grid: opens the task, no dragging. */
+  function renderListedTask(task: Task) {
     return (
       <TaskChip
         task={task}
-        color={(task.project_id && colors.get(task.project_id)) || INBOX_COLOR}
-        showTime={mode === 'week'}
+        color={colorOf(task)}
+        showTime
         onOpen={() => {
           setDayDialog(null);
           setOpenId(task.id);
         }}
       />
+    );
+  }
+
+  /** Dropping a task on a day changes its due date; the due time stays. */
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    setDragId(null);
+    const task = tasks.data?.find((item) => item.id === active.id);
+    if (!over || !task) return;
+    const date = String(over.id);
+    if (date === task.due_date) return;
+
+    updateTask.mutate(
+      { id: task.id, patch: { due_date: date } },
+      {
+        onError: () =>
+          toast({
+            tone: 'error',
+            message: `Could not move “${task.title}” to ${dayHeading(date)}. It is back on its day.`,
+          }),
+      },
     );
   }
 
@@ -83,6 +134,7 @@ export function CalendarView() {
     mode === 'week' ? shiftDays(current, direction * 7) : shiftMonth(current, direction);
 
   const openTask = tasks.data?.find((task) => task.id === openId);
+  const dragTask = dragId ? tasks.data?.find((task) => task.id === dragId) : undefined;
   const deleteTarget = tasks.data?.find((task) => task.id === deleteId);
 
   return (
@@ -152,27 +204,40 @@ export function CalendarView() {
         </p>
       )}
 
-      <div className="overflow-x-auto">
-        {mode === 'week' ? (
-          <WeekGrid
-            days={week}
-            today={today}
-            tasksByDay={byDay}
-            list={list}
-            renderTask={renderTask}
-          />
-        ) : (
-          <MonthGrid
-            weeks={weeks}
-            month={current}
-            today={today}
-            tasksByDay={byDay}
-            renderTask={renderTask}
-            onAdd={setAddDate}
-            onShowAll={setDayDialog}
-          />
-        )}
-      </div>
+      <DndContext
+        id="calendar"
+        sensors={sensors}
+        onDragStart={({ active }) => setDragId(String(active.id))}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDragId(null)}
+      >
+        <div className="overflow-x-auto">
+          {mode === 'week' ? (
+            <WeekGrid
+              days={week}
+              today={today}
+              tasksByDay={byDay}
+              list={list}
+              renderTask={renderTask}
+            />
+          ) : (
+            <MonthGrid
+              weeks={weeks}
+              month={current}
+              today={today}
+              tasksByDay={byDay}
+              renderTask={renderTask}
+              onAdd={setAddDate}
+              onShowAll={setDayDialog}
+            />
+          )}
+        </div>
+        <DragOverlay>
+          {dragTask && (
+            <TaskChip task={dragTask} color={colorOf(dragTask)} showTime={mode === 'week'} />
+          )}
+        </DragOverlay>
+      </DndContext>
 
       {dayDialog && (
         <DayTasksDialog
@@ -180,7 +245,7 @@ export function CalendarView() {
           date={dayDialog}
           tasks={byDay.get(dayDialog) ?? []}
           list={list}
-          renderTask={renderTask}
+          renderTask={renderListedTask}
           onClose={() => setDayDialog(null)}
         />
       )}
