@@ -169,3 +169,21 @@ export function useCompleteTask() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
+
+/** Deletes a task. It disappears from every list at once and returns if the delete fails. */
+export function useDeleteTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/tasks/${id}`, { method: 'DELETE' }),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: taskKeys.all });
+      return changeLists(queryClient, (tasks) =>
+        tasks.filter((task) => task.id !== id && task.parent_id !== id),
+      );
+    },
+    onError: (_error, _id, snapshot) => restoreLists(queryClient, snapshot),
+    onSuccess: (_data, id) => queryClient.removeQueries({ queryKey: taskKeys.detail(id) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+  });
+}

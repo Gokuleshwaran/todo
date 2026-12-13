@@ -12,7 +12,14 @@ import {
 } from '@todo/shared';
 import { getAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { createTask, getTask, listTasks, setTaskCompleted, updateTask } from '../services/tasks';
+import {
+  createTask,
+  deleteTask,
+  getTask,
+  listTasks,
+  setTaskCompleted,
+  updateTask,
+} from '../services/tasks';
 
 export const tasksRouter = Router();
 
@@ -57,3 +64,9 @@ tasksRouter.patch(
     res.json({ data });
   },
 );
+
+tasksRouter.delete('/tasks/:id', validate({ params: taskIdParamsSchema }), async (req, res) => {
+  const { supabase } = getAuth(req);
+  await deleteTask(supabase, String(req.params.id));
+  res.status(204).end();
+});

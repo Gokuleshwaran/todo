@@ -5,6 +5,7 @@ import type { Task } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useCompleteTask } from '@/hooks/useTasks';
+import { DeleteTaskDialog } from './DeleteTaskDialog';
 import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskRow } from './TaskRow';
 
@@ -19,6 +20,7 @@ interface TaskListProps {
 export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: TaskListProps) {
   const today = useLocalToday();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const completeTask = useCompleteTask();
   const toast = useToast();
 
@@ -70,6 +72,7 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
   }
 
   const openTask = tasks.find((task) => task.id === openId);
+  const deleteTarget = tasks.find((task) => task.id === deleteId);
 
   return (
     <>
@@ -81,11 +84,24 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
             today={today}
             onOpen={(opened) => setOpenId(opened.id)}
             onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
+            onDelete={(target) => setDeleteId(target.id)}
           />
         ))}
       </ul>
       {openTask && (
-        <TaskDetailDialog key={openTask.id} task={openTask} onClose={() => setOpenId(null)} />
+        <TaskDetailDialog
+          key={openTask.id}
+          task={openTask}
+          onClose={() => setOpenId(null)}
+          onDelete={() => setDeleteId(openTask.id)}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteTaskDialog
+          key={deleteTarget.id}
+          task={deleteTarget}
+          onClose={() => setDeleteId(null)}
+        />
       )}
     </>
   );

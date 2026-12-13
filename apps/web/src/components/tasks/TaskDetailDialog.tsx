@@ -14,6 +14,8 @@ import { PRIORITY_OPTIONS } from './PriorityFlag';
 interface TaskDetailDialogProps {
   task: Task;
   onClose: () => void;
+  /** Asked for from inside the dialog; the caller shows the confirmation. */
+  onDelete: () => void;
 }
 
 const fieldClass =
@@ -24,7 +26,7 @@ const fieldClass =
  * Edit dialog for one task. It is a native modal <dialog>, so Esc closes it,
  * focus stays inside it and every control is reachable by keyboard.
  */
-export function TaskDetailDialog({ task, onClose }: TaskDetailDialogProps) {
+export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const updateTask = useUpdateTask();
   const toast = useToast();
@@ -190,6 +192,16 @@ export function TaskDetailDialog({ task, onClose }: TaskDetailDialogProps) {
         )}
 
         <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onDelete();
+              close();
+            }}
+            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-red-600"
+          >
+            Delete
+          </button>
           <button
             type="button"
             onClick={close}

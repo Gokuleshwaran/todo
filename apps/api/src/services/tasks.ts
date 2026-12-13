@@ -133,3 +133,11 @@ export async function setTaskCompleted(
   if (error) throw toHttpError(error);
   return parseTask(data);
 }
+
+/** Subtasks, tag links and time entries go with the task through the database's cascades. */
+export async function deleteTask(db: SupabaseClient, id: string): Promise<void> {
+  await findTask(db, id);
+
+  const { error } = await db.from(TABLE).delete().eq('id', id);
+  if (error) throw toHttpError(error);
+}

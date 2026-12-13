@@ -1,0 +1,43 @@
+'use client';
+
+import { useRef } from 'react';
+
+interface TaskRowMenuProps {
+  taskTitle: string;
+  disabled?: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+const itemClass = 'block w-full px-3 py-1.5 text-left text-sm hover:bg-foreground/5';
+
+/** The "more actions" menu of a task row, built on <details> so it works with the keyboard. */
+export function TaskRowMenu({ taskTitle, disabled = false, onEdit, onDelete }: TaskRowMenuProps) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+
+  function run(action: () => void) {
+    if (detailsRef.current) detailsRef.current.open = false;
+    action();
+  }
+
+  if (disabled) return <span className="w-6 shrink-0" />;
+
+  return (
+    <details ref={detailsRef} className="relative shrink-0">
+      <summary
+        aria-label={`Actions for "${taskTitle}"`}
+        className="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded hover:bg-foreground/10 [&::-webkit-details-marker]:hidden"
+      >
+        <span aria-hidden="true">⋯</span>
+      </summary>
+      <div className="absolute right-0 z-10 mt-1 w-32 rounded-md border border-foreground/20 bg-background py-1 shadow-lg">
+        <button type="button" className={itemClass} onClick={() => run(onEdit)}>
+          Edit
+        </button>
+        <button type="button" className={`${itemClass} text-red-600`} onClick={() => run(onDelete)}>
+          Delete
+        </button>
+      </div>
+    </details>
+  );
+}

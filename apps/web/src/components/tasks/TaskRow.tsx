@@ -4,15 +4,17 @@ import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
 import { DueChip } from './DueChip';
 import { PriorityFlag } from './PriorityFlag';
+import { TaskRowMenu } from './TaskRowMenu';
 
 interface TaskRowProps {
   task: Task;
   today: string | null;
   onOpen: (task: Task) => void;
   onToggleComplete: (task: Task) => void;
+  onDelete: (task: Task) => void;
 }
 
-export function TaskRow({ task, today, onOpen, onToggleComplete }: TaskRowProps) {
+export function TaskRow({ task, today, onOpen, onToggleComplete, onDelete }: TaskRowProps) {
   const saving = isOptimistic(task);
   const done = task.status === 'done';
 
@@ -46,6 +48,12 @@ export function TaskRow({ task, today, onOpen, onToggleComplete }: TaskRowProps)
       </button>
       <PriorityFlag priority={task.priority} />
       <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
+      <TaskRowMenu
+        taskTitle={task.title}
+        disabled={saving}
+        onEdit={() => onOpen(task)}
+        onDelete={() => onDelete(task)}
+      />
     </li>
   );
 }
