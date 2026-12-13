@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { SidebarProjects } from '@/components/projects/SidebarProjects';
 import { NavLink } from './NavLink';
 import { NAV_ITEMS } from './navItems';
 
@@ -28,15 +29,10 @@ export function Sidebar() {
         </Suspense>
       </nav>
 
-      <section aria-labelledby="sidebar-projects" className="flex flex-col gap-1">
-        <h2
-          id="sidebar-projects"
-          className="px-3 text-xs font-medium uppercase tracking-wide opacity-60"
-        >
-          Projects
-        </h2>
-        <p className="px-3 text-sm opacity-60">No projects yet.</p>
-      </section>
+      {/* Reads the current path to mark the open project, so it needs Suspense too. */}
+      <Suspense fallback={null}>
+        <SidebarProjects />
+      </Suspense>
     </aside>
   );
 }

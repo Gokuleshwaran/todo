@@ -37,3 +37,23 @@ export type {
   UpdateTaskData,
   UpdateTaskInput,
 } from './schemas/task';
+export {
+  createProjectSchema,
+  listProjectsQuerySchema,
+  PROJECT_COLORS,
+  PROJECT_NAME_MAX_LENGTH,
+  projectColorSchema,
+  projectIdParamsSchema,
+  projectSchema,
+  projectWithCountSchema,
+  updateProjectSchema,
+} from './schemas/project';
+export type {
+  CreateProjectData,
+  CreateProjectInput,
+  ListProjectsQuery,
+  Project,
+  ProjectWithCount,
+  UpdateProjectData,
+  UpdateProjectInput,
+} from './schemas/project';

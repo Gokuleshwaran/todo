@@ -97,17 +97,23 @@ export const taskIdParamsSchema = z.object({
   id: z.uuid('Task id must be a UUID'),
 });
 
-export const taskListViewSchema = z.enum(['all', 'today', 'inbox', 'completed']);
+export const taskListViewSchema = z.enum(['all', 'today', 'inbox', 'completed', 'project']);
 
 export const listTasksQuerySchema = z
   .object({
     view: taskListViewSchema.default('all'),
     /** The user's local date; required for the `today` view. */
     today: dateStringSchema.optional(),
+    /** Required for the `project` view. */
+    project_id: z.uuid().optional(),
   })
   .refine((value) => value.view !== 'today' || Boolean(value.today), {
     path: ['today'],
     message: 'today is required for the today view',
+  })
+  .refine((value) => value.view !== 'project' || Boolean(value.project_id), {
+    path: ['project_id'],
+    message: 'project_id is required for the project view',
   });
 
 export type TaskStatus = z.infer<typeof taskStatusSchema>;

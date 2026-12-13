@@ -19,15 +19,25 @@ export interface TaskListParams {
   view: TaskListView;
   /** The user's local date (`YYYY-MM-DD`); needed for the today view. */
   today?: string;
+  /** Needed for the project view. */
+  project_id?: string;
 }
 
 export const taskKeys = {
   all: ['tasks'] as const,
   lists: () => [...taskKeys.all, 'list'] as const,
   list: (params: TaskListParams) =>
-    [...taskKeys.lists(), params.view, params.today ?? null] as const,
+    [...taskKeys.lists(), params.view, params.today ?? null, params.project_id ?? null] as const,
   detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
 };
+
+/** Task changes also move the per-project counts in the sidebar. */
+function refreshTaskData(queryClient: QueryClient): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  ]);
+}
 
 const OPTIMISTIC_PREFIX = 'optimistic-';
 
@@ -36,9 +46,10 @@ export function isOptimistic(task: Pick<Task, 'id'>): boolean {
   return task.id.startsWith(OPTIMISTIC_PREFIX);
 }
 
-function listPath({ view, today }: TaskListParams): string {
+function listPath({ view, today, project_id }: TaskListParams): string {
   const query = new URLSearchParams({ view });
   if (today) query.set('today', today);
+  if (project_id) query.set('project_id', project_id);
   return `/tasks?${query.toString()}`;
 }
 
@@ -100,7 +111,7 @@ export function useCreateTask(list?: TaskListParams) {
     onError: (_error, _input, context) => {
       if (context) queryClient.setQueryData(context.key, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSettled: () => refreshTaskData(queryClient),
   });
 }
 
@@ -147,7 +158,7 @@ export function useUpdateTask() {
       );
     },
     onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSettled: () => refreshTaskData(queryClient),
   });
 }
 
@@ -166,7 +177,7 @@ export function useCompleteTask() {
       return changeLists(queryClient, (tasks) => tasks.filter((task) => task.id !== id));
     },
     onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSettled: () => refreshTaskData(queryClient),
   });
 }
 
@@ -184,6 +195,6 @@ export function useDeleteTask() {
     },
     onError: (_error, _id, snapshot) => restoreLists(queryClient, snapshot),
     onSuccess: (_data, id) => queryClient.removeQueries({ queryKey: taskKeys.detail(id) }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.lists() }),
+    onSettled: () => refreshTaskData(queryClient),
   });
 }

@@ -29,6 +29,9 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
     case 'inbox':
       request = request.neq('status', 'done').is('project_id', null);
       break;
+    case 'project':
+      request = request.neq('status', 'done').eq('project_id', query.project_id ?? '');
+      break;
     case 'completed':
       request = request.eq('status', 'done');
       break;
