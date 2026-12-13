@@ -5,7 +5,9 @@ import {
   UPCOMING_DAYS,
   type CompleteTaskInput,
   type CreateTaskData,
+  type CreateSubtaskData,
   type ListTasksQuery,
+  type Subtask,
   type Task,
   type TaskCounts,
   type TaskCountsQuery,
@@ -13,6 +15,7 @@ import {
   type UpdateTaskData,
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
+import { anchorRule, nextOccurrence } from './recurrence';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 import { escapeLike } from '../lib/like';
@@ -25,8 +28,31 @@ const SEARCH_LIMIT = 200;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
-function parseTask(row: unknown, tagIds: string[]): Task {
-  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds });
+function parseTask(row: unknown, tagIds: string[], subtasks: Subtask[] = []): Task {
+  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds, subtasks });
+}
+
+/** Subtasks per parent id, in their display order. */
+async function subtasksByParent(
+  db: SupabaseClient,
+  parentIds: string[],
+): Promise<Map<string, Subtask[]>> {
+  const byParent = new Map<string, Subtask[]>();
+  if (parentIds.length === 0) return byParent;
+
+  const { data, error } = await db
+    .from(TABLE)
+    .select('id, title, status, position, parent_id')
+    .in('parent_id', parentIds)
+    .order('position', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error) throw toHttpError(error);
+
+  for (const row of (data ?? []) as (Subtask & { parent_id: string })[]) {
+    const subtask = { id: row.id, title: row.title, status: row.status, position: row.position };
+    byParent.set(row.parent_id, [...(byParent.get(row.parent_id) ?? []), subtask]);
+  }
+  return byParent;
 }
 
 /** Tag ids per task id, for the given tasks. */
@@ -49,11 +75,9 @@ async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<
 
 async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
   const taskRows = rows as TaskRow[];
-  const byTask = await tagIdsByTask(
-    db,
-    taskRows.map((row) => row.id),
-  );
-  return taskRows.map((row) => parseTask(row, byTask.get(row.id) ?? []));
+  const ids = taskRows.map((row) => row.id);
+  const [tags, subtasks] = await Promise.all([tagIdsByTask(db, ids), subtasksByParent(db, ids)]);
+  return taskRows.map((row) => parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? []));
 }
 
 /** Every tag must exist and belong to the caller (Row Level Security hides the others). */
@@ -193,6 +217,9 @@ export async function createTask(db: SupabaseClient, input: CreateTaskData): Pro
   const { tag_ids: tagIds = [], ...fields } = input;
   await assertOwnProject(db, fields.project_id);
   await assertOwnTags(db, tagIds);
+  if (fields.recurrence && fields.due_date) {
+    fields.recurrence = anchorRule(fields.recurrence, fields.due_date);
+  }
 
   const { data, error } = await db.from(TABLE).insert(fields).select('*').single();
   if (error) throw toHttpError(error);
@@ -200,6 +227,28 @@ export async function createTask(db: SupabaseClient, input: CreateTaskData): Pro
   const row = data as TaskRow;
   await setTaskTags(db, row.id, tagIds);
   return parseTask(row, tagIds);
+}
+
+/** Adds a step to a task. Steps are one level deep: a subtask cannot have its own. */
+export async function createSubtask(
+  db: SupabaseClient,
+  parentId: string,
+  input: CreateSubtaskData,
+): Promise<Task> {
+  const parent = await findTask(db, parentId);
+  if (parent.parent_id) {
+    throw new HttpError(400, 'invalid_parent', 'A subtask cannot have subtasks of its own');
+  }
+
+  // New steps go to the end.
+  const last = Math.max(0, ...parent.subtasks.map((subtask) => subtask.position));
+  const { data, error } = await db
+    .from(TABLE)
+    .insert({ title: input.title, parent_id: parentId, position: last + 1 })
+    .select('*')
+    .single();
+  if (error) throw toHttpError(error);
+  return parseTask(data, []);
 }
 
 async function findTask(db: SupabaseClient, id: string): Promise<Task> {
@@ -214,11 +263,7 @@ async function findTask(db: SupabaseClient, id: string): Promise<Task> {
 
 export async function getTask(db: SupabaseClient, id: string): Promise<TaskDetail> {
   const task = await findTask(db, id);
-
-  const { data, error } = await db.from(TABLE).select('id').eq('parent_id', id);
-  if (error) throw toHttpError(error);
-
-  return { ...task, subtask_count: data?.length ?? 0 };
+  return { ...task, subtask_count: task.subtasks.length };
 }
 
 export async function updateTask(
@@ -240,6 +285,22 @@ export async function updateTask(
     ]);
   }
 
+  // A repeat rule needs a date to count from, and only top-level tasks repeat.
+  const recurrence = patch.recurrence === undefined ? existing.recurrence : patch.recurrence;
+  if (patch.recurrence && existing.parent_id) {
+    throw new HttpError(400, 'validation_error', 'Request validation failed', [
+      { path: 'body.recurrence', message: 'A subtask cannot repeat' },
+    ]);
+  }
+  if (recurrence && !dueDate) {
+    throw new HttpError(400, 'validation_error', 'Request validation failed', [
+      { path: 'body.recurrence', message: 'A repeating task needs a due date' },
+    ]);
+  }
+  if (recurrence && dueDate && (patch.recurrence !== undefined || patch.due_date !== undefined)) {
+    patch.recurrence = anchorRule(recurrence, dueDate);
+  }
+
   await assertOwnProject(db, patch.project_id);
   if (tagIds) await assertOwnTags(db, tagIds);
 
@@ -252,7 +313,7 @@ export async function updateTask(
   }
 
   if (tagIds) await setTaskTags(db, id, tagIds);
-  return parseTask(row, tagIds ?? existing.tag_ids);
+  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks);
 }
 
 /**
@@ -269,6 +330,44 @@ export function completionPatch(
     : { status: 'todo', completed_at: null, completed_on: null };
 }
 
+/**
+ * Creates the follow-up of a repeating task: same details, tags and repeat
+ * rule, the next due date, and its subtasks again, all not done.
+ */
+async function createNextOccurrence(db: SupabaseClient, task: Task, today: string): Promise<void> {
+  if (!task.recurrence || !task.due_date) return;
+
+  const { data, error } = await db
+    .from(TABLE)
+    .insert({
+      title: task.title,
+      description: task.description,
+      priority: task.priority,
+      project_id: task.project_id,
+      due_date: nextOccurrence(task.due_date, task.recurrence, today),
+      due_time: task.due_time,
+      recurrence: task.recurrence,
+      position: task.position,
+    })
+    .select('*')
+    .single();
+  if (error) throw toHttpError(error);
+  const next = data as TaskRow;
+
+  await setTaskTags(db, next.id, task.tag_ids);
+
+  if (task.subtasks.length > 0) {
+    const copied = await db.from(TABLE).insert(
+      task.subtasks.map((subtask) => ({
+        title: subtask.title,
+        position: subtask.position,
+        parent_id: next.id,
+      })),
+    );
+    if (copied.error) throw toHttpError(copied.error);
+  }
+}
+
 export async function setTaskCompleted(
   db: SupabaseClient,
   id: string,
@@ -281,14 +380,21 @@ export async function setTaskCompleted(
     return existing;
   }
 
+  // A repeating task hands its rule on to a new task. The finished one keeps
+  // its history but loses the rule, so reopening and completing it again
+  // cannot create a second copy.
+  const repeats = input.completed && existing.recurrence && existing.due_date;
+  if (repeats) await createNextOccurrence(db, existing, input.today);
+
+  const patch = completionPatch(input.completed, input.today);
   const { data, error } = await db
     .from(TABLE)
-    .update(completionPatch(input.completed, input.today))
+    .update(repeats ? { ...patch, recurrence: null } : patch)
     .eq('id', id)
     .select('*')
     .single();
   if (error) throw toHttpError(error);
-  return parseTask(data, existing.tag_ids);
+  return parseTask(data, existing.tag_ids, existing.subtasks);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */

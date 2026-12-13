@@ -15,6 +15,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "@todo/shared": "*",
     "cors": "^2.8.6",
+    "date-fns": "^4.4.0",
     "express": "^5.0.0",
     "helmet": "^9.0.0",
     "zod": "^4.0.0"
