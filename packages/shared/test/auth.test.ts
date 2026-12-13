@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signupSchema } from '../src/schemas/auth';
+import { loginSchema, signupSchema } from '../src/schemas/auth';
 
 const valid = {
   email: 'person@example.com',
@@ -43,5 +43,23 @@ describe('signupSchema', () => {
     expect(messagesFor({ ...valid, confirm_password: 'correct-horsE' })).toEqual({
       confirm_password: 'Passwords do not match',
     });
+  });
+});
+
+describe('loginSchema', () => {
+  it('accepts an email and any non-empty password', () => {
+    expect(loginSchema.safeParse({ email: 'person@example.com', password: 'x' }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects an invalid email and an empty password', () => {
+    const result = loginSchema.safeParse({ email: 'nope', password: '' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      'Enter a valid email address',
+      'Enter your password',
+    ]);
   });
 });
