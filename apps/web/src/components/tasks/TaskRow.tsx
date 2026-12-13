@@ -1,0 +1,59 @@
+'use client';
+
+import type { Task } from '@todo/shared';
+import { isOptimistic } from '@/hooks/useTasks';
+import { DueChip } from './DueChip';
+import { PriorityFlag } from './PriorityFlag';
+import { TaskRowMenu } from './TaskRowMenu';
+
+interface TaskRowProps {
+  task: Task;
+  today: string | null;
+  onOpen: (task: Task) => void;
+  onToggleComplete: (task: Task) => void;
+  onDelete: (task: Task) => void;
+}
+
+export function TaskRow({ task, today, onOpen, onToggleComplete, onDelete }: TaskRowProps) {
+  const saving = isOptimistic(task);
+  const done = task.status === 'done';
+
+  return (
+    <li
+      aria-busy={saving || undefined}
+      className={
+        'flex items-center gap-3 border-b border-foreground/10 py-2 text-sm ' +
+        (saving ? 'opacity-60' : '')
+      }
+    >
+      <input
+        type="checkbox"
+        checked={done}
+        // Completing needs the user's local date, which is unknown until the page has loaded.
+        disabled={saving || today === null}
+        onChange={() => onToggleComplete(task)}
+        aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
+        className="h-4 w-4 shrink-0"
+      />
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => onOpen(task)}
+        className={
+          'min-w-0 flex-1 break-words text-left hover:underline disabled:no-underline ' +
+          (done ? 'line-through opacity-60' : '')
+        }
+      >
+        {task.title}
+      </button>
+      <PriorityFlag priority={task.priority} />
+      <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
+      <TaskRowMenu
+        taskTitle={task.title}
+        disabled={saving}
+        onEdit={() => onOpen(task)}
+        onDelete={() => onDelete(task)}
+      />
+    </li>
+  );
+}

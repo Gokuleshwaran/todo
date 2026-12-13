@@ -111,16 +111,18 @@ describe('API app authentication', () => {
   });
 
   it('requires a token on every other /api/v1 path', async () => {
-    expectUnauthorized(await request(app).get('/api/v1/tasks'));
+    expectUnauthorized(await request(app).get('/api/v1/not-a-route'));
     expectUnauthorized(
-      await request(app).get('/api/v1/tasks').set('Authorization', 'Bearer nonsense'),
+      await request(app).get('/api/v1/not-a-route').set('Authorization', 'Bearer nonsense'),
     );
   });
 
   it('lets a valid token through to routing', async () => {
-    const res = await request(app).get('/api/v1/tasks').set('Authorization', 'Bearer alice-token');
+    const res = await request(app)
+      .get('/api/v1/not-a-route')
+      .set('Authorization', 'Bearer alice-token');
 
-    // No task routes exist yet, so reaching the 404 handler proves the token was accepted.
+    // Reaching the 404 handler proves the token was accepted.
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('not_found');
   });

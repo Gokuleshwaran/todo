@@ -1,0 +1,222 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  TASK_TITLE_MAX_LENGTH,
+  updateTaskSchema,
+  type Task,
+  type UpdateTaskInput,
+} from '@todo/shared';
+import { useToast } from '@/components/ui/ToastProvider';
+import { useUpdateTask } from '@/hooks/useTasks';
+import { PRIORITY_OPTIONS } from './PriorityFlag';
+
+interface TaskDetailDialogProps {
+  task: Task;
+  onClose: () => void;
+  /** Asked for from inside the dialog; the caller shows the confirmation. */
+  onDelete: () => void;
+}
+
+const fieldClass =
+  'w-full rounded-md border border-foreground/20 bg-transparent px-3 py-2 text-sm outline-none ' +
+  'focus:border-foreground/60 disabled:opacity-50';
+
+/**
+ * Edit dialog for one task. It is a native modal <dialog>, so Esc closes it,
+ * focus stays inside it and every control is reachable by keyboard.
+ */
+export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const updateTask = useUpdateTask();
+  const toast = useToast();
+
+  const [title, setTitle] = useState(task.title);
+  const [description, setDescription] = useState(task.description ?? '');
+  const [dueDate, setDueDate] = useState(task.due_date ?? '');
+  const [dueTime, setDueTime] = useState(task.due_time?.slice(0, 5) ?? '');
+  const [priority, setPriority] = useState(task.priority);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  function close() {
+    dialogRef.current?.close();
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    // Only send what changed.
+    const patch: UpdateTaskInput = {};
+    if (title.trim() !== task.title) patch.title = title;
+    if (description.trim() !== (task.description ?? '')) patch.description = description;
+    if (dueDate !== (task.due_date ?? '')) patch.due_date = dueDate || null;
+    if (dueTime !== (task.due_time?.slice(0, 5) ?? '')) patch.due_time = dueTime || null;
+    if (priority !== task.priority) patch.priority = priority;
+    // Clearing the due date also clears the due time.
+    if (!dueDate && task.due_time) patch.due_time = null;
+
+    if (Object.keys(patch).length === 0) {
+      close();
+      return;
+    }
+
+    const parsed = updateTaskSchema.safeParse(patch);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Check the fields and try again.');
+      return;
+    }
+
+    updateTask.mutate(
+      { id: task.id, patch },
+      {
+        onError: () =>
+          toast({ tone: 'error', message: 'Could not save the task. Your changes were undone.' }),
+      },
+    );
+    close();
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-labelledby="task-dialog-title"
+      className="m-auto w-full max-w-lg rounded-lg border border-foreground/20 bg-background p-0 text-foreground backdrop:bg-black/40"
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
+        <h2 id="task-dialog-title" className="text-lg font-semibold">
+          Edit task
+        </h2>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="task-title" className="text-sm font-medium">
+            Title
+          </label>
+          <input
+            id="task-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={TASK_TITLE_MAX_LENGTH}
+            required
+            autoFocus
+            className={fieldClass}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="task-description" className="text-sm font-medium">
+            Description
+          </label>
+          <textarea
+            id="task-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={4}
+            className={fieldClass}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="task-due-date" className="text-sm font-medium">
+              Due date
+            </label>
+            <input
+              id="task-due-date"
+              type="date"
+              value={dueDate}
+              onChange={(event) => {
+                setDueDate(event.target.value);
+                if (!event.target.value) setDueTime('');
+              }}
+              className={fieldClass}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="task-due-time" className="text-sm font-medium">
+              Due time
+            </label>
+            <input
+              id="task-due-time"
+              type="time"
+              value={dueTime}
+              onChange={(event) => setDueTime(event.target.value)}
+              disabled={!dueDate}
+              aria-describedby="task-due-time-hint"
+              className={fieldClass}
+            />
+            <p id="task-due-time-hint" className="text-xs opacity-60">
+              Optional. Needs a due date.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="task-priority" className="text-sm font-medium">
+              Priority
+            </label>
+            <select
+              id="task-priority"
+              value={priority}
+              onChange={(event) => setPriority(Number(event.target.value))}
+              className={fieldClass}
+            >
+              {PRIORITY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="task-project" className="text-sm font-medium">
+              Project
+            </label>
+            {/* Projects do not exist yet (TODO-24), so Inbox is the only choice for now. */}
+            <select id="task-project" disabled value="" className={fieldClass}>
+              <option value="">Inbox (no project)</option>
+            </select>
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onDelete();
+              close();
+            }}
+            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-red-600"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            className="rounded-md border border-foreground/20 px-3 py-2 text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

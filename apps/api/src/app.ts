@@ -6,6 +6,7 @@ import { createRequestClient, createTokenVerifier } from './lib/supabase';
 import { requireAuth, type AuthDeps } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { healthRouter } from './routes/health';
+import { tasksRouter } from './routes/tasks';
 
 /** `deps` exists so tests can replace token verification and the Supabase client. */
 export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
@@ -25,6 +26,7 @@ export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
   // Public routes go before requireAuth; everything after it needs a valid token.
   v1.use(healthRouter);
   v1.use(requireAuth(authDeps));
+  v1.use(tasksRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

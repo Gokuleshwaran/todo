@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/shell/PlaceholderPage';
+import { TaskListView } from '@/components/tasks/TaskListView';
 
 export const metadata: Metadata = {
   title: 'Today · Daily Work Todo',
 };
 
 export default function TodayPage() {
-  return <PlaceholderPage title="Today" description="Your tasks for today will appear here." />;
+  return (
+    <TaskListView title="Today" view="today" emptyMessage="Nothing due today. Add a task above." />
+  );
 }
