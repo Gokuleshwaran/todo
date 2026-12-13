@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   taskSchema,
+  type CompleteTaskInput,
   type CreateTaskData,
   type ListTasksQuery,
   type Task,
@@ -93,6 +94,42 @@ export async function updateTask(
   }
 
   const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
+  if (error) throw toHttpError(error);
+  return parseTask(data);
+}
+
+/**
+ * The fields that change when a task is completed or reopened. Kept in one
+ * place so the board and recurrence features complete tasks the same way.
+ */
+export function completionPatch(
+  completed: boolean,
+  today: string,
+  now: Date = new Date(),
+): Pick<Task, 'status' | 'completed_at' | 'completed_on'> {
+  return completed
+    ? { status: 'done', completed_at: now.toISOString(), completed_on: today }
+    : { status: 'todo', completed_at: null, completed_on: null };
+}
+
+export async function setTaskCompleted(
+  db: SupabaseClient,
+  id: string,
+  input: CompleteTaskInput,
+): Promise<Task> {
+  const existing = await findTask(db, id);
+
+  // Completing a finished task again keeps its original completion time.
+  if ((existing.status === 'done') === input.completed) {
+    return existing;
+  }
+
+  const { data, error } = await db
+    .from(TABLE)
+    .update(completionPatch(input.completed, input.today))
+    .eq('id', id)
+    .select('*')
+    .single();
   if (error) throw toHttpError(error);
   return parseTask(data);
 }

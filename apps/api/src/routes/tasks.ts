@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import {
+  completeTaskSchema,
   createTaskSchema,
   listTasksQuerySchema,
   taskIdParamsSchema,
   updateTaskSchema,
+  type CompleteTaskInput,
   type CreateTaskData,
   type ListTasksQuery,
   type UpdateTaskData,
 } from '@todo/shared';
 import { getAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { createTask, getTask, listTasks, updateTask } from '../services/tasks';
+import { createTask, getTask, listTasks, setTaskCompleted, updateTask } from '../services/tasks';
 
 export const tasksRouter = Router();
 
@@ -38,6 +40,20 @@ tasksRouter.patch(
   async (req, res) => {
     const { supabase } = getAuth(req);
     const data = await updateTask(supabase, String(req.params.id), req.body as UpdateTaskData);
+    res.json({ data });
+  },
+);
+
+tasksRouter.patch(
+  '/tasks/:id/complete',
+  validate({ params: taskIdParamsSchema, body: completeTaskSchema }),
+  async (req, res) => {
+    const { supabase } = getAuth(req);
+    const data = await setTaskCompleted(
+      supabase,
+      String(req.params.id),
+      req.body as CompleteTaskInput,
+    );
     res.json({ data });
   },
 );

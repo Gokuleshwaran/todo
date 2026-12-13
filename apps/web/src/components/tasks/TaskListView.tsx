@@ -7,11 +7,11 @@ import { TaskList } from './TaskList';
 
 interface TaskListViewProps {
   title: string;
-  view: 'today' | 'inbox';
+  view: 'today' | 'inbox' | 'completed';
   emptyMessage: string;
 }
 
-/** A page-level list of tasks with the "Add task" input on top. */
+/** A page-level list of tasks. Active views get the "Add task" input on top. */
 export function TaskListView({ title, view, emptyMessage }: TaskListViewProps) {
   // "Today" is the user's local day, worked out in the browser and sent to the API.
   const today = useLocalToday();
@@ -24,7 +24,7 @@ export function TaskListView({ title, view, emptyMessage }: TaskListViewProps) {
     <div className="flex max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {/* From Today a new task is due today; from the Inbox it has no project. */}
-      {ready && (
+      {ready && view !== 'completed' && (
         <AddTaskInput
           list={list}
           defaults={needsToday && today ? { due_date: today } : undefined}

@@ -6,6 +6,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import type {
+  CompleteTaskInput,
   CreateTaskInput,
   Task,
   TaskDetail,
@@ -144,6 +145,25 @@ export function useUpdateTask() {
       return changeLists(queryClient, (tasks) =>
         tasks.map((task) => (task.id === id ? { ...task, ...optimistic } : task)),
       );
+    },
+    onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+  });
+}
+
+/**
+ * Completes or reopens a task. Either way the task leaves the list it is
+ * shown in straight away, and comes back if the save fails.
+ */
+export function useCompleteTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, ...body }: CompleteTaskInput & { id: string }) =>
+      apiFetch<Task>(`/tasks/${id}/complete`, { method: 'PATCH', body }),
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: taskKeys.all });
+      return changeLists(queryClient, (tasks) => tasks.filter((task) => task.id !== id));
     },
     onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
     onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),

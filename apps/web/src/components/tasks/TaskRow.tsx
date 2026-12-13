@@ -9,10 +9,12 @@ interface TaskRowProps {
   task: Task;
   today: string | null;
   onOpen: (task: Task) => void;
+  onToggleComplete: (task: Task) => void;
 }
 
-export function TaskRow({ task, today, onOpen }: TaskRowProps) {
+export function TaskRow({ task, today, onOpen, onToggleComplete }: TaskRowProps) {
   const saving = isOptimistic(task);
+  const done = task.status === 'done';
 
   return (
     <li
@@ -22,21 +24,28 @@ export function TaskRow({ task, today, onOpen }: TaskRowProps) {
         (saving ? 'opacity-60' : '')
       }
     >
+      <input
+        type="checkbox"
+        checked={done}
+        // Completing needs the user's local date, which is unknown until the page has loaded.
+        disabled={saving || today === null}
+        onChange={() => onToggleComplete(task)}
+        aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
+        className="h-4 w-4 shrink-0"
+      />
       <button
         type="button"
         disabled={saving}
         onClick={() => onOpen(task)}
-        className="min-w-0 flex-1 break-words text-left hover:underline disabled:no-underline"
+        className={
+          'min-w-0 flex-1 break-words text-left hover:underline disabled:no-underline ' +
+          (done ? 'line-through opacity-60' : '')
+        }
       >
         {task.title}
       </button>
       <PriorityFlag priority={task.priority} />
-      <DueChip
-        dueDate={task.due_date}
-        dueTime={task.due_time}
-        today={today}
-        done={task.status === 'done'}
-      />
+      <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
     </li>
   );
 }

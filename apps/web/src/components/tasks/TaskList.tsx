@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import type { Task } from '@todo/shared';
+import { useToast } from '@/components/ui/ToastProvider';
 import { useLocalToday } from '@/hooks/useLocalToday';
+import { useCompleteTask } from '@/hooks/useTasks';
 import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskRow } from './TaskRow';
 
@@ -17,6 +19,32 @@ interface TaskListProps {
 export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: TaskListProps) {
   const today = useLocalToday();
   const [openId, setOpenId] = useState<string | null>(null);
+  const completeTask = useCompleteTask();
+  const toast = useToast();
+
+  function setCompleted(task: Task, completed: boolean, offerUndo: boolean) {
+    if (!today) return;
+
+    completeTask.mutate(
+      { id: task.id, completed, today },
+      {
+        onSuccess: () => {
+          if (!offerUndo) return;
+          toast({
+            message: completed ? 'Task completed.' : 'Task reopened.',
+            action: { label: 'Undo', onClick: () => setCompleted(task, !completed, false) },
+          });
+        },
+        onError: () =>
+          toast({
+            tone: 'error',
+            message: completed
+              ? 'Could not complete the task. It is back in your list.'
+              : 'Could not reopen the task.',
+          }),
+      },
+    );
+  }
 
   if (isLoading) {
     return (
@@ -52,6 +80,7 @@ export function TaskList({ tasks, isLoading, isError, onRetry, emptyMessage }: T
             task={task}
             today={today}
             onOpen={(opened) => setOpenId(opened.id)}
+            onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
           />
         ))}
       </ul>

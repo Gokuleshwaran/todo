@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/shell/PlaceholderPage';
+import { TaskListView } from '@/components/tasks/TaskListView';
 
 export const metadata: Metadata = {
   title: 'Completed · Daily Work Todo',
 };
 
 export default function CompletedPage() {
-  return <PlaceholderPage title="Completed" description="Finished tasks will appear here." />;
+  return (
+    <TaskListView
+      title="Completed"
+      view="completed"
+      emptyMessage="No completed tasks yet. Untick a task here to reopen it."
+    />
+  );
 }
