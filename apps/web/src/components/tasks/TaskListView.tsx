@@ -7,7 +7,7 @@ import { TaskList } from './TaskList';
 
 interface TaskListViewProps {
   title: string;
-  view: 'inbox' | 'completed' | 'project';
+  view: 'inbox' | 'project';
   emptyMessage: string;
   /** Required for the project view. */
   projectId?: string;
@@ -19,7 +19,7 @@ interface TaskListViewProps {
   notice?: string;
 }
 
-/** A page-level list of tasks. Active views get the "Add task" input on top. */
+/** A page-level list of open tasks with the "Add task" input on top. */
 export function TaskListView({
   title,
   view,
@@ -50,12 +50,10 @@ export function TaskListView({
       </div>
       {notice && <p className="text-sm opacity-70">{notice}</p>}
       {/* A task added in a project belongs to it; one added in the Inbox has no project or date. */}
-      {view !== 'completed' && (
-        <AddTaskInput
-          list={list}
-          defaults={view === 'project' && projectId ? { project_id: projectId } : undefined}
-        />
-      )}
+      <AddTaskInput
+        list={list}
+        defaults={view === 'project' && projectId ? { project_id: projectId } : undefined}
+      />
       <TaskList
         tasks={tasks.data}
         isLoading={tasks.isPending}

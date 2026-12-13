@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  COMPLETED_PAGE_SIZE,
   taskSchema,
   UPCOMING_DAYS,
   type CompleteTaskInput,
@@ -125,6 +126,8 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
       break;
     case 'completed':
       request = request.eq('status', 'done');
+      if (query.before) request = request.lt('completed_at', query.before);
+      request = request.limit(query.limit ?? COMPLETED_PAGE_SIZE);
       break;
     case 'all':
       request = request.neq('status', 'done');

@@ -13,6 +13,11 @@ export function daysFrom(start: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => format(addDays(first, index), ISO_DATE));
 }
 
+/** A local clock time such as "14:05" from a timestamp. */
+export function clockTime(timestamp: string): string {
+  return format(parseISO(timestamp), 'HH:mm');
+}
+
 /** A day heading such as "Tue 15 Dec". */
 export function dayHeading(date: string): string {
   return format(parseISO(date), 'EEE d MMM');

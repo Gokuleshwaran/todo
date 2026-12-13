@@ -10,6 +10,7 @@ export {
 } from './schemas/auth';
 export type { LoginInput, SignupInput } from './schemas/auth';
 export {
+  COMPLETED_PAGE_SIZE,
   completeTaskSchema,
   createTaskSchema,
   dateStringSchema,

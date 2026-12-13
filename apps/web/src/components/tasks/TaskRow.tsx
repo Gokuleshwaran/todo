@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
 import { TaskTags } from '@/components/tags/TaskTags';
@@ -15,6 +16,8 @@ interface TaskRowProps {
   onDelete: (task: Task) => void;
   /** When given, the row offers to move the task's due date to today. */
   onReschedule?: (task: Task) => void;
+  /** Extra details shown after the title, such as the project and completion time. */
+  meta?: ReactNode;
 }
 
 export function TaskRow({
@@ -24,6 +27,7 @@ export function TaskRow({
   onToggleComplete,
   onDelete,
   onReschedule,
+  meta,
 }: TaskRowProps) {
   const saving = isOptimistic(task);
   const done = task.status === 'done';
@@ -56,6 +60,7 @@ export function TaskRow({
       >
         {task.title}
       </button>
+      {meta}
       <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />
       <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />

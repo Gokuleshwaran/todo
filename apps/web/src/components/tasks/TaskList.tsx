@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useLocalToday } from '@/hooks/useLocalToday';
@@ -17,6 +17,8 @@ interface TaskListProps {
   emptyMessage: string;
   /** Rows offer "Reschedule to today" (used for overdue tasks). */
   canReschedule?: boolean;
+  /** Extra details per row, shown after the title. */
+  renderMeta?: (task: Task) => ReactNode;
 }
 
 export function TaskList({
@@ -26,6 +28,7 @@ export function TaskList({
   onRetry,
   emptyMessage,
   canReschedule = false,
+  renderMeta,
 }: TaskListProps) {
   const today = useLocalToday();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -111,6 +114,7 @@ export function TaskList({
             onOpen={(opened) => setOpenId(opened.id)}
             onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
             onDelete={(target) => setDeleteId(target.id)}
+            meta={renderMeta?.(task)}
             onReschedule={
               canReschedule && today ? (target) => setDueDate(target, today, true) : undefined
             }

@@ -104,6 +104,12 @@ export const taskIdParamsSchema = z.object({
   id: z.uuid('Task id must be a UUID'),
 });
 
+/** Tasks per page in the Completed view. */
+export const COMPLETED_PAGE_SIZE = 200;
+
+/** How many days the Upcoming view covers, starting with today. */
+export const UPCOMING_DAYS = 7;
+
 export const taskListViewSchema = z.enum([
   'all',
   'today',
@@ -120,6 +126,13 @@ export const listTasksQuerySchema = z
     today: dateStringSchema.optional(),
     /** Required for the `project` view. */
     project_id: z.uuid().optional(),
+    /** Completed view: page size. */
+    limit: z.coerce.number().int().min(1).max(COMPLETED_PAGE_SIZE).optional(),
+    /** Completed view: only tasks completed before this timestamp (the last one of the previous page). */
+    before: z
+      .string()
+      .refine((value) => !Number.isNaN(Date.parse(value)), 'before must be a timestamp')
+      .optional(),
   })
   .refine((value) => !['today', 'upcoming'].includes(value.view) || Boolean(value.today), {
     path: ['today'],
@@ -129,9 +142,6 @@ export const listTasksQuerySchema = z
     path: ['project_id'],
     message: 'project_id is required for the project view',
   });
-
-/** How many days the Upcoming view covers, starting with today. */
-export const UPCOMING_DAYS = 7;
 
 export const taskCountsQuerySchema = z.object({
   /** The user's local date. */

@@ -1,10 +1,13 @@
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
+  type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
+import { COMPLETED_PAGE_SIZE } from '@todo/shared';
 import type {
   CompleteTaskInput,
   CreateTaskInput,
@@ -31,6 +34,7 @@ export const taskKeys = {
     [...taskKeys.lists(), params.view, params.today ?? null, params.project_id ?? null] as const,
   detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
   counts: (today: string | null) => [...taskKeys.all, 'counts', today] as const,
+  completed: () => [...taskKeys.all, 'completed'] as const,
 };
 
 /** Task changes also move the per-project counts in the sidebar. */
@@ -155,6 +159,27 @@ export function useTaskCounts(today: string | null) {
   });
 }
 
+type CompletedPages = InfiniteData<Task[], string | null>;
+
+/**
+ * Finished tasks, newest first, a page at a time. The cursor for the next
+ * page is the completion time of the last task already loaded.
+ */
+export function useCompletedTasks() {
+  return useInfiniteQuery({
+    queryKey: taskKeys.completed(),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({ view: 'completed', limit: String(COMPLETED_PAGE_SIZE) });
+      if (pageParam) query.set('before', pageParam);
+      return apiFetch<Task[]>(`/tasks?${query.toString()}`);
+    },
+    // A full page means there may be older tasks.
+    getNextPageParam: (lastPage) =>
+      lastPage.length === COMPLETED_PAGE_SIZE ? (lastPage.at(-1)?.completed_at ?? null) : null,
+  });
+}
+
 export function useTask(id: string | null) {
   return useQuery({
     queryKey: taskKeys.detail(id ?? ''),
@@ -200,9 +225,24 @@ export function useCompleteTask() {
       apiFetch<Task>(`/tasks/${id}/complete`, { method: 'PATCH', body }),
     onMutate: async ({ id }) => {
       await queryClient.cancelQueries({ queryKey: taskKeys.all });
-      return changeLists(queryClient, (tasks) => tasks.filter((task) => task.id !== id));
+      const lists = changeLists(queryClient, (tasks) => tasks.filter((task) => task.id !== id));
+
+      // The Completed view is paged, so it is kept in its own cache entry.
+      const completed = queryClient.getQueryData<CompletedPages>(taskKeys.completed());
+      if (completed) {
+        queryClient.setQueryData<CompletedPages>(taskKeys.completed(), {
+          ...completed,
+          pages: completed.pages.map((page) => page.filter((task) => task.id !== id)),
+        });
+      }
+      return { lists, completed };
     },
-    onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),
+    onError: (_error, _variables, context) => {
+      restoreLists(queryClient, context?.lists);
+      if (context?.completed) {
+        queryClient.setQueryData(taskKeys.completed(), context.completed);
+      }
+    },
     onSettled: () => refreshTaskData(queryClient),
   });
 }

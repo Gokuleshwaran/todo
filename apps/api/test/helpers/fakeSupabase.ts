@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
  * created for a user only sees and changes that user's rows.
  *
  * Supported: from(table).select() / insert() / update() / delete(), the
- * filters eq / neq / in / is / lte / gte, order / limit, and single /
+ * filters eq / neq / in / is / lt / lte / gte, order / limit, and single /
  * maybeSingle. Column defaults can be registered per table with setDefaults().
  */
 
@@ -118,6 +118,11 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
   /** Like Postgres comparisons, these never match a null value. */
   lte(column: string, value: string | number): this {
     this.predicates.push((row) => row[column] != null && (row[column] as typeof value) <= value);
+    return this;
+  }
+
+  lt(column: string, value: string | number): this {
+    this.predicates.push((row) => row[column] != null && (row[column] as typeof value) < value);
     return this;
   }
 
