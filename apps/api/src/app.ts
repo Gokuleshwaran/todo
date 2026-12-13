@@ -6,6 +6,7 @@ import { createRequestClient, createTokenVerifier } from './lib/supabase';
 import { requireAuth, type AuthDeps } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { healthRouter } from './routes/health';
+import { myDayRouter } from './routes/myDay';
 import { projectsRouter } from './routes/projects';
 import { tagsRouter } from './routes/tags';
 import { tasksRouter } from './routes/tasks';
@@ -31,6 +32,7 @@ export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
   v1.use(tasksRouter);
   v1.use(projectsRouter);
   v1.use(tagsRouter);
+  v1.use(myDayRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

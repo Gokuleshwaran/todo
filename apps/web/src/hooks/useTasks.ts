@@ -11,6 +11,7 @@ import { COMPLETED_PAGE_SIZE } from '@todo/shared';
 import type {
   CompleteTaskInput,
   CreateTaskInput,
+  MyDay,
   Task,
   TaskCounts,
   TaskDetail,
@@ -47,6 +48,9 @@ export const taskKeys = {
   counts: (today: string | null) => [...taskKeys.all, 'counts', today] as const,
   completed: () => [...taskKeys.all, 'completed'] as const,
   search: (query: string) => [...taskKeys.all, 'search', query] as const,
+  myDays: () => [...taskKeys.all, 'day'] as const,
+  /** Shaped like a list key: the view at index 2, the day at index 3. */
+  myDay: (today: string | null) => [...taskKeys.myDays(), 'my-day', today] as const,
 };
 
 /** Task changes also move the per-project counts in the sidebar. */
@@ -90,7 +94,7 @@ function optimisticTask(input: CreateTaskInput): Task {
     project_id: input.project_id ?? null,
     parent_id: null,
     position: 0,
-    my_day_date: null,
+    my_day_date: input.my_day_date ?? null,
     completed_at: null,
     completed_on: null,
     tag_ids: input.tag_ids ?? [],
@@ -119,34 +123,40 @@ export function useCreateTask(list?: TaskListParams) {
     mutationFn: (input: CreateTaskInput) =>
       apiFetch<Task>('/tasks', { method: 'POST', body: input }),
     onMutate: async (input) => {
-      if (!list) return undefined;
+      await queryClient.cancelQueries({ queryKey: taskKeys.all });
 
-      const key = taskKeys.list(list);
-      await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<Task[]>(key);
-      queryClient.setQueryData<Task[]>(key, (current) => [
-        ...(current ?? []),
-        optimisticTask(input),
-      ]);
-      return { key, previous };
+      const task = optimisticTask(input);
+      const target = list ? JSON.stringify(taskKeys.list(list)) : null;
+      return changeLists(queryClient, (tasks, key) => {
+        // A task planned for a day also shows up in that day's My Day.
+        const inMyDay =
+          key[2] === 'my-day' && Boolean(task.my_day_date) && key[3] === task.my_day_date;
+        return JSON.stringify(key) === target || inMyDay ? [...tasks, task] : tasks;
+      });
     },
-    onError: (_error, _input, context) => {
-      if (context) queryClient.setQueryData(context.key, context.previous);
-    },
+    onError: (_error, _input, snapshot) => restoreLists(queryClient, snapshot),
     onSettled: () => refreshTaskData(queryClient),
   });
 }
 
-export type ListSnapshot = [QueryKey, Task[] | undefined][];
+export type ListSnapshot = [QueryKey, unknown][];
 
-/** Applies `change` to every cached task list and returns what was there, for rollback. */
+/**
+ * Applies `change` to every cached task list (My Day's tasks included) and
+ * returns what was there, for rollback.
+ */
 export function changeLists(
   queryClient: QueryClient,
   change: (tasks: Task[], key: QueryKey) => Task[],
 ): ListSnapshot {
-  const snapshot = queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() });
-  for (const [key, tasks] of snapshot) {
+  const snapshot: ListSnapshot = [];
+  for (const [key, tasks] of queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() })) {
+    snapshot.push([key, tasks]);
     if (tasks) queryClient.setQueryData<Task[]>(key, change(tasks, key));
+  }
+  for (const [key, day] of queryClient.getQueriesData<MyDay>({ queryKey: taskKeys.myDays() })) {
+    snapshot.push([key, day]);
+    if (day) queryClient.setQueryData<MyDay>(key, { ...day, tasks: change(day.tasks, key) });
   }
   return snapshot;
 }
@@ -157,9 +167,10 @@ export function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | 
   }
 }
 
-/** Whether a task still fits the project rule of a list (keys are built by taskKeys.list). */
+/** Whether a task still fits the rule of a list: its project, or its day in My Day. */
 function belongsInList(task: Task, key: QueryKey): boolean {
-  const [, , view, , projectId] = key;
+  const [, , view, day, projectId] = key;
+  if (view === 'my-day') return task.my_day_date === day;
   if (view === 'inbox') return task.project_id === null;
   if (view === 'project') return task.project_id === projectId;
   // The board can be narrowed to one project.

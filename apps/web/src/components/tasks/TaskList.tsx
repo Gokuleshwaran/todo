@@ -83,6 +83,19 @@ export function TaskList({
     );
   }
 
+  function toggleMyDay(task: Task) {
+    if (!today) return;
+    const planned = task.my_day_date === today;
+
+    updateTask.mutate(
+      { id: task.id, patch: { my_day_date: planned ? null : today } },
+      {
+        onSuccess: () => toast({ message: planned ? 'Removed from My Day.' : 'Added to My Day.' }),
+        onError: () => toast({ tone: 'error', message: 'Could not change My Day.' }),
+      },
+    );
+  }
+
   if (isLoading) {
     return (
       <p role="status" className="py-4 text-sm opacity-70">
@@ -121,6 +134,7 @@ export function TaskList({
             onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
             onDelete={(target) => setDeleteId(target.id)}
             meta={renderMeta?.(task)}
+            onToggleMyDay={toggleMyDay}
             onReschedule={
               canReschedule && today ? (target) => setDueDate(target, today, true) : undefined
             }

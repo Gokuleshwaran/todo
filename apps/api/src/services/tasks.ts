@@ -77,7 +77,8 @@ async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<
   return byTask;
 }
 
-async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
+/** Turns task rows into tasks, with their tag ids and subtasks. */
+export async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
   const taskRows = rows as TaskRow[];
   const ids = taskRows.map((row) => row.id);
   const [tags, subtasks] = await Promise.all([tagIdsByTask(db, ids), subtasksByParent(db, ids)]);

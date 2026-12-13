@@ -98,3 +98,5 @@ export {
   WEEKDAY_SHORT_NAMES,
 } from './schemas/recurrence';
 export type { Recurrence, RecurrenceFreq } from './schemas/recurrence';
+export { myDayQuerySchema, myDaySchema } from './schemas/myDay';
+export type { MyDay, MyDayQuery } from './schemas/myDay';

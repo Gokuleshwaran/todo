@@ -82,6 +82,8 @@ export const createTaskSchema = z
     tag_ids: tagIdsSchema.optional(),
     /** The repeat rule; null removes it. A repeating task needs a due date. */
     recurrence: recurrenceSchema.nullable().optional(),
+    /** The day the task is planned for in My Day; null takes it out. */
+    my_day_date: dateStringSchema.nullable().optional(),
   })
   .refine((value) => !value.due_time || Boolean(value.due_date), {
     path: ['due_time'],
@@ -104,6 +106,8 @@ export const updateTaskSchema = z
     tag_ids: tagIdsSchema.optional(),
     /** The repeat rule; null removes it. A repeating task needs a due date. */
     recurrence: recurrenceSchema.nullable().optional(),
+    /** The day the task is planned for in My Day; null takes it out. */
+    my_day_date: dateStringSchema.nullable().optional(),
     /** Sort position among its siblings; used to reorder subtasks. */
     position: z.number().finite().optional(),
     /** Board column. `done` completes the task, leaving `done` reopens it. */

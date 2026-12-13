@@ -7,7 +7,7 @@ import { useCreateTask, type TaskListParams } from '@/hooks/useTasks';
 
 interface AddTaskInputProps {
   /** The list this input sits in; the new task shows up there immediately. */
-  list: TaskListParams;
+  list?: TaskListParams;
   /** Fields the view adds to every new task, such as today's date or a project. */
   defaults?: Omit<CreateTaskInput, 'title'>;
   /** Accessible name of the field; say which day or list when a page has several. */

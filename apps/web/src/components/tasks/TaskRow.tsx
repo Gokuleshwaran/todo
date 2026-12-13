@@ -5,6 +5,7 @@ import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
 import { TaskTags } from '@/components/tags/TaskTags';
 import { DueChip } from './DueChip';
+import { MyDayBadge } from './MyDayBadge';
 import { PriorityFlag } from './PriorityFlag';
 import { RepeatBadge } from './RepeatBadge';
 import { TaskRowMenu } from './TaskRowMenu';
@@ -17,6 +18,8 @@ interface TaskRowProps {
   onDelete: (task: Task) => void;
   /** When given, the row offers to move the task's due date to today. */
   onReschedule?: (task: Task) => void;
+  /** Adds the task to today's My Day, or takes it out. */
+  onToggleMyDay?: (task: Task) => void;
   /** Extra details shown after the title, such as the project and completion time. */
   meta?: ReactNode;
 }
@@ -28,8 +31,10 @@ export function TaskRow({
   onToggleComplete,
   onDelete,
   onReschedule,
+  onToggleMyDay,
   meta,
 }: TaskRowProps) {
+  const inMyDay = today !== null && task.my_day_date === today;
   const saving = isOptimistic(task);
   const done = task.status === 'done';
 
@@ -69,6 +74,7 @@ export function TaskRow({
         </span>
       )}
       {meta}
+      {inMyDay && <MyDayBadge />}
       <RepeatBadge rule={task.recurrence} />
       <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />
@@ -89,6 +95,11 @@ export function TaskRow({
         disabled={saving}
         onEdit={() => onOpen(task)}
         onDelete={() => onDelete(task)}
+        myDay={
+          onToggleMyDay && today
+            ? { planned: inMyDay, onToggle: () => onToggleMyDay(task) }
+            : undefined
+        }
       />
     </li>
   );
