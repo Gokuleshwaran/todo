@@ -86,3 +86,11 @@ export type {
   UpdateTagData,
   UpdateTagInput,
 } from './schemas/tag';
+export {
+  describeRecurrence,
+  RECURRENCE_MAX_INTERVAL,
+  recurrenceFreqSchema,
+  recurrenceSchema,
+  WEEKDAY_SHORT_NAMES,
+} from './schemas/recurrence';
+export type { Recurrence, RecurrenceFreq } from './schemas/recurrence';

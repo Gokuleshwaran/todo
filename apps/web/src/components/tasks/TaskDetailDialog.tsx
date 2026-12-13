@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   TASK_TITLE_MAX_LENGTH,
   updateTaskSchema,
+  type Recurrence,
   type Task,
   type UpdateTaskInput,
 } from '@todo/shared';
@@ -11,7 +12,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { TagPicker } from '@/components/tags/TagPicker';
+import { localToday } from '@/lib/dates';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
+import { RepeatControl } from './RepeatControl';
 import { SubtaskList } from './SubtaskList';
 
 interface TaskDetailDialogProps {
@@ -19,6 +22,12 @@ interface TaskDetailDialogProps {
   onClose: () => void;
   /** Asked for from inside the dialog; the caller shows the confirmation. */
   onDelete: () => void;
+}
+
+/** Compares rules by what the user can set; month_day is filled in by the API. */
+function ruleKey(rule: Recurrence | null): string {
+  if (!rule) return '';
+  return `${rule.freq}:${rule.interval}:${(rule.weekdays ?? []).join(',')}`;
 }
 
 const fieldClass =
@@ -41,6 +50,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
   const [priority, setPriority] = useState(task.priority);
   const [projectId, setProjectId] = useState(task.project_id ?? '');
   const [tagIds, setTagIds] = useState(task.tag_ids);
+  const [recurrence, setRecurrence] = useState<Recurrence | null>(task.recurrence);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,6 +60,12 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
 
   function close() {
     dialogRef.current?.close();
+  }
+
+  function changeRecurrence(rule: Recurrence | null) {
+    setRecurrence(rule);
+    // A repeating task needs a date to count from; default to today.
+    if (rule && !dueDate) setDueDate(localToday());
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -66,6 +82,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
     const sameTags =
       tagIds.length === task.tag_ids.length && tagIds.every((id) => task.tag_ids.includes(id));
     if (!sameTags) patch.tag_ids = tagIds;
+    if (ruleKey(recurrence) !== ruleKey(task.recurrence)) patch.recurrence = recurrence;
     // Clearing the due date also clears the due time.
     if (!dueDate && task.due_time) patch.due_time = null;
 
@@ -141,7 +158,11 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
               value={dueDate}
               onChange={(event) => {
                 setDueDate(event.target.value);
-                if (!event.target.value) setDueTime('');
+                if (!event.target.value) {
+                  // Without a date there is no time and nothing to repeat from.
+                  setDueTime('');
+                  setRecurrence(null);
+                }
               }}
               className={fieldClass}
             />
@@ -195,6 +216,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
             />
           </div>
         </div>
+
+        <RepeatControl value={recurrence} onChange={changeRecurrence} />
 
         <SubtaskList parentId={task.id} subtasks={task.subtasks} />
 

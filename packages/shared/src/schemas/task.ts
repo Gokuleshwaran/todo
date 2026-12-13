@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recurrenceSchema } from './recurrence';
 import { tagIdsSchema } from './tag';
 
 export const TASK_TITLE_MAX_LENGTH = 500;
@@ -36,7 +37,7 @@ export const taskSchema = z.object({
   due_time: timeStringSchema.nullable(),
   remind_at: z.string().nullable(),
   reminded_at: z.string().nullable(),
-  recurrence: z.unknown().nullable(),
+  recurrence: recurrenceSchema.nullable(),
   project_id: z.uuid().nullable(),
   parent_id: z.uuid().nullable(),
   position: z.number(),
@@ -79,10 +80,16 @@ export const createTaskSchema = z
     project_id: z.uuid().nullable().optional(),
     /** Replaces the task's whole tag set. */
     tag_ids: tagIdsSchema.optional(),
+    /** The repeat rule; null removes it. A repeating task needs a due date. */
+    recurrence: recurrenceSchema.nullable().optional(),
   })
   .refine((value) => !value.due_time || Boolean(value.due_date), {
     path: ['due_time'],
     message: 'A due time needs a due date',
+  })
+  .refine((value) => !value.recurrence || Boolean(value.due_date), {
+    path: ['recurrence'],
+    message: 'A repeating task needs a due date',
   });
 
 export const updateTaskSchema = z
@@ -95,6 +102,8 @@ export const updateTaskSchema = z
     project_id: z.uuid().nullable().optional(),
     /** Replaces the task's whole tag set. */
     tag_ids: tagIdsSchema.optional(),
+    /** The repeat rule; null removes it. A repeating task needs a due date. */
+    recurrence: recurrenceSchema.nullable().optional(),
     /** Sort position among its siblings; used to reorder subtasks. */
     position: z.number().finite().optional(),
   })
@@ -104,6 +113,10 @@ export const updateTaskSchema = z
   .refine((value) => !(value.due_date === null && value.due_time), {
     path: ['due_time'],
     message: 'A due time needs a due date',
+  })
+  .refine((value) => !(value.due_date === null && value.recurrence), {
+    path: ['recurrence'],
+    message: 'A repeating task needs a due date',
   });
 
 export const createSubtaskSchema = z.object({

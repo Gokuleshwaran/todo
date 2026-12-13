@@ -15,6 +15,7 @@ import {
   type UpdateTaskData,
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
+import { anchorRule } from './recurrence';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 import { escapeLike } from '../lib/like';
@@ -216,6 +217,9 @@ export async function createTask(db: SupabaseClient, input: CreateTaskData): Pro
   const { tag_ids: tagIds = [], ...fields } = input;
   await assertOwnProject(db, fields.project_id);
   await assertOwnTags(db, tagIds);
+  if (fields.recurrence && fields.due_date) {
+    fields.recurrence = anchorRule(fields.recurrence, fields.due_date);
+  }
 
   const { data, error } = await db.from(TABLE).insert(fields).select('*').single();
   if (error) throw toHttpError(error);
@@ -279,6 +283,22 @@ export async function updateTask(
     throw new HttpError(400, 'validation_error', 'Request validation failed', [
       { path: 'body.due_time', message: 'A due time needs a due date' },
     ]);
+  }
+
+  // A repeat rule needs a date to count from, and only top-level tasks repeat.
+  const recurrence = patch.recurrence === undefined ? existing.recurrence : patch.recurrence;
+  if (patch.recurrence && existing.parent_id) {
+    throw new HttpError(400, 'validation_error', 'Request validation failed', [
+      { path: 'body.recurrence', message: 'A subtask cannot repeat' },
+    ]);
+  }
+  if (recurrence && !dueDate) {
+    throw new HttpError(400, 'validation_error', 'Request validation failed', [
+      { path: 'body.recurrence', message: 'A repeating task needs a due date' },
+    ]);
+  }
+  if (recurrence && dueDate && (patch.recurrence !== undefined || patch.due_date !== undefined)) {
+    patch.recurrence = anchorRule(recurrence, dueDate);
   }
 
   await assertOwnProject(db, patch.project_id);

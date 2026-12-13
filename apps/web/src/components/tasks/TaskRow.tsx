@@ -6,6 +6,7 @@ import { isOptimistic } from '@/hooks/useTasks';
 import { TaskTags } from '@/components/tags/TaskTags';
 import { DueChip } from './DueChip';
 import { PriorityFlag } from './PriorityFlag';
+import { RepeatBadge } from './RepeatBadge';
 import { TaskRowMenu } from './TaskRowMenu';
 
 interface TaskRowProps {
@@ -68,6 +69,7 @@ export function TaskRow({
         </span>
       )}
       {meta}
+      <RepeatBadge rule={task.recurrence} />
       <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />
       <DueChip dueDate={task.due_date} dueTime={task.due_time} today={today} done={done} />
