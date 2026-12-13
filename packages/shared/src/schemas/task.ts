@@ -123,6 +123,20 @@ export const listTasksQuerySchema = z
     message: 'project_id is required for the project view',
   });
 
+export const taskCountsQuerySchema = z.object({
+  /** The user's local date. */
+  today: dateStringSchema,
+});
+
+/** Open top-level tasks per view, for the sidebar badges. */
+export const taskCountsSchema = z.object({
+  inbox: z.number().int().min(0),
+  /** Due today or overdue. */
+  today: z.number().int().min(0),
+});
+
+export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
+export type TaskCounts = z.infer<typeof taskCountsSchema>;
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

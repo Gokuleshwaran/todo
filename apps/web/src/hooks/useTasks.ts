@@ -9,6 +9,7 @@ import type {
   CompleteTaskInput,
   CreateTaskInput,
   Task,
+  TaskCounts,
   TaskDetail,
   TaskListView,
   UpdateTaskInput,
@@ -29,6 +30,7 @@ export const taskKeys = {
   list: (params: TaskListParams) =>
     [...taskKeys.lists(), params.view, params.today ?? null, params.project_id ?? null] as const,
   detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
+  counts: (today: string | null) => [...taskKeys.all, 'counts', today] as const,
 };
 
 /** Task changes also move the per-project counts in the sidebar. */
@@ -119,11 +121,14 @@ export function useCreateTask(list?: TaskListParams) {
 type ListSnapshot = [QueryKey, Task[] | undefined][];
 
 /** Applies `change` to every cached task list and returns what was there, for rollback. */
-function changeLists(queryClient: QueryClient, change: (tasks: Task[]) => Task[]): ListSnapshot {
+function changeLists(
+  queryClient: QueryClient,
+  change: (tasks: Task[], key: QueryKey) => Task[],
+): ListSnapshot {
   const snapshot = queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() });
-  queryClient.setQueriesData<Task[]>({ queryKey: taskKeys.lists() }, (current) =>
-    current ? change(current) : current,
-  );
+  for (const [key, tasks] of snapshot) {
+    if (tasks) queryClient.setQueryData<Task[]>(key, change(tasks, key));
+  }
   return snapshot;
 }
 
@@ -131,6 +136,23 @@ function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | undefin
   for (const [key, data] of snapshot ?? []) {
     queryClient.setQueryData(key, data);
   }
+}
+
+/** Whether a task still fits the project rule of a list (keys are built by taskKeys.list). */
+function belongsInList(task: Task, key: QueryKey): boolean {
+  const [, , view, , projectId] = key;
+  if (view === 'inbox') return task.project_id === null;
+  if (view === 'project') return task.project_id === projectId;
+  return true;
+}
+
+/** Sidebar badge numbers; refreshed whenever a task changes. */
+export function useTaskCounts(today: string | null) {
+  return useQuery({
+    queryKey: taskKeys.counts(today),
+    queryFn: () => apiFetch<TaskCounts>(`/tasks/counts?today=${today}`),
+    enabled: today !== null,
+  });
 }
 
 export function useTask(id: string | null) {
@@ -154,8 +176,11 @@ export function useUpdateTask() {
       const optimistic: Partial<Task> = { ...patch };
       if (patch.due_date === null) optimistic.due_time = null;
 
-      return changeLists(queryClient, (tasks) =>
-        tasks.map((task) => (task.id === id ? { ...task, ...optimistic } : task)),
+      return changeLists(queryClient, (tasks, key) =>
+        tasks
+          .map((task) => (task.id === id ? { ...task, ...optimistic } : task))
+          // A task that changed project leaves the Inbox or the project list it was in.
+          .filter((task) => task.id !== id || belongsInList(task, key)),
       );
     },
     onError: (_error, _variables, snapshot) => restoreLists(queryClient, snapshot),

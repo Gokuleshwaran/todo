@@ -5,6 +5,8 @@ import {
   type CreateTaskData,
   type ListTasksQuery,
   type Task,
+  type TaskCounts,
+  type TaskCountsQuery,
   type TaskDetail,
   type UpdateTaskData,
 } from '@todo/shared';
@@ -105,6 +107,19 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
   const { data, error } = await ordered;
   if (error) throw toHttpError(error);
   return withTags(db, data ?? []);
+}
+
+export async function countTasks(db: SupabaseClient, query: TaskCountsQuery): Promise<TaskCounts> {
+  const open = () => db.from(TABLE).select('id').is('parent_id', null).neq('status', 'done');
+
+  const [inbox, today] = await Promise.all([
+    open().is('project_id', null),
+    open().lte('due_date', query.today),
+  ]);
+  if (inbox.error) throw toHttpError(inbox.error);
+  if (today.error) throw toHttpError(today.error);
+
+  return { inbox: inbox.data?.length ?? 0, today: today.data?.length ?? 0 };
 }
 
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {
