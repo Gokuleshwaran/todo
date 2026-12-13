@@ -12,9 +12,16 @@ interface AddTaskInputProps {
   defaults?: Omit<CreateTaskInput, 'title'>;
   /** Accessible name of the field; say which day or list when a page has several. */
   label?: string;
+  /** For narrow places such as a calendar day: no button, Enter adds the task. */
+  compact?: boolean;
 }
 
-export function AddTaskInput({ list, defaults, label = 'Add task' }: AddTaskInputProps) {
+export function AddTaskInput({
+  list,
+  defaults,
+  label = 'Add task',
+  compact = false,
+}: AddTaskInputProps) {
   // A page can hold several of these (one per day in Upcoming), so ids must be unique.
   const inputId = useId();
   const errorId = `${inputId}-error`;
@@ -67,11 +74,18 @@ export function AddTaskInput({ list, defaults, label = 'Add task' }: AddTaskInpu
           autoComplete="off"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className="min-w-0 flex-1 rounded-md border border-foreground/20 bg-transparent px-3 py-2 text-sm outline-none focus:border-foreground/60 aria-[invalid=true]:border-red-500"
+          className={
+            'min-w-0 flex-1 rounded-md border border-foreground/20 bg-transparent text-sm outline-none focus:border-foreground/60 aria-[invalid=true]:border-red-500 ' +
+            (compact ? 'px-2 py-1 text-xs' : 'px-3 py-2')
+          }
         />
         <button
           type="submit"
-          className="rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background"
+          className={
+            compact
+              ? 'sr-only'
+              : 'rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background'
+          }
         >
           Add
         </button>

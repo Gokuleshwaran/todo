@@ -8,10 +8,20 @@ import { TaskDetailDialog } from '@/components/tasks/TaskDetailDialog';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useProjects } from '@/hooks/useProjects';
 import { useTasks, type TaskListParams } from '@/hooks/useTasks';
-import { monthGrid, monthTitle, shiftMonth, tasksByDay } from '@/lib/calendar';
+import { useStoredValue } from '@/hooks/useStoredValue';
+import {
+  monthGrid,
+  monthTitle,
+  shiftDays,
+  shiftMonth,
+  tasksByDay,
+  weekDays,
+  weekTitle,
+} from '@/lib/calendar';
 import { DayTasksDialog } from './DayTasksDialog';
 import { MonthGrid } from './MonthGrid';
 import { INBOX_COLOR, TaskChip } from './TaskChip';
+import { WeekGrid } from './WeekGrid';
 
 const navButtonClass =
   'rounded-md border border-foreground/20 px-3 py-1.5 text-sm hover:bg-foreground/5';
@@ -28,8 +38,14 @@ export function CalendarView() {
   const [dayDialog, setDayDialog] = useState<string | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
 
+  // Month or week; remembered in this browser.
+  const [storedMode, setMode] = useStoredValue('calendar-view', 'month');
+  const mode = storedMode === 'week' ? 'week' : 'month';
+  const period = mode === 'week' ? 'week' : 'month';
+
   const weeks = useMemo(() => (current ? monthGrid(current) : []), [current]);
-  const days = weeks.flat();
+  const week = useMemo(() => (current ? weekDays(current) : []), [current]);
+  const days = mode === 'week' ? week : weeks.flat();
   const list: TaskListParams = { view: 'calendar', from: days[0], to: days.at(-1) };
   const tasks = useTasks(list, { enabled: days.length > 0 });
   const projects = useProjects();
@@ -45,6 +61,7 @@ export function CalendarView() {
       <TaskChip
         task={task}
         color={(task.project_id && colors.get(task.project_id)) || INBOX_COLOR}
+        showTime={mode === 'week'}
         onOpen={() => {
           setDayDialog(null);
           setOpenId(task.id);
@@ -61,6 +78,10 @@ export function CalendarView() {
     );
   }
 
+  /** The day the view moves to: a week or a month away. */
+  const step = (direction: 1 | -1) =>
+    mode === 'week' ? shiftDays(current, direction * 7) : shiftMonth(current, direction);
+
   const openTask = tasks.data?.find((task) => task.id === openId);
   const deleteTarget = tasks.data?.find((task) => task.id === deleteId);
 
@@ -72,8 +93,8 @@ export function CalendarView() {
           <button
             type="button"
             className={navButtonClass}
-            aria-label="Previous month"
-            onClick={() => setAnchor(shiftMonth(current, -1))}
+            aria-label={`Previous ${period}`}
+            onClick={() => setAnchor(step(-1))}
           >
             <span aria-hidden="true">←</span>
           </button>
@@ -83,15 +104,31 @@ export function CalendarView() {
           <button
             type="button"
             className={navButtonClass}
-            aria-label="Next month"
-            onClick={() => setAnchor(shiftMonth(current, 1))}
+            aria-label={`Next ${period}`}
+            onClick={() => setAnchor(step(1))}
           >
             <span aria-hidden="true">→</span>
           </button>
         </div>
         <p aria-live="polite" className="text-sm font-medium">
-          {monthTitle(current)}
+          {mode === 'week' ? weekTitle(current) : monthTitle(current)}
         </p>
+        <div role="group" aria-label="Calendar view" className="ml-auto flex">
+          {(['month', 'week'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={mode === option}
+              onClick={() => setMode(option)}
+              className={
+                'border border-foreground/20 px-3 py-1.5 text-sm first:rounded-l-md last:rounded-r-md last:border-l-0 ' +
+                (mode === option ? 'bg-foreground text-background' : 'hover:bg-foreground/5')
+              }
+            >
+              {option === 'month' ? 'Month' : 'Week'}
+            </button>
+          ))}
+        </div>
         {tasks.isFetching && (
           <span role="status" className="text-xs opacity-60">
             Loading…
@@ -110,20 +147,31 @@ export function CalendarView() {
 
       {tasks.data?.length === 0 && (
         <p className="text-sm opacity-70">
-          No tasks are due in this period. Click a day to add one.
+          No tasks are due in this period.{' '}
+          {mode === 'week' ? 'Use the input under a day to add one.' : 'Click a day to add one.'}
         </p>
       )}
 
       <div className="overflow-x-auto">
-        <MonthGrid
-          weeks={weeks}
-          month={current}
-          today={today}
-          tasksByDay={byDay}
-          renderTask={renderTask}
-          onAdd={setAddDate}
-          onShowAll={setDayDialog}
-        />
+        {mode === 'week' ? (
+          <WeekGrid
+            days={week}
+            today={today}
+            tasksByDay={byDay}
+            list={list}
+            renderTask={renderTask}
+          />
+        ) : (
+          <MonthGrid
+            weeks={weeks}
+            month={current}
+            today={today}
+            tasksByDay={byDay}
+            renderTask={renderTask}
+            onAdd={setAddDate}
+            onShowAll={setDayDialog}
+          />
+        )}
       </div>
 
       {dayDialog && (
