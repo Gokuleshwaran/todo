@@ -1,0 +1,20 @@
+{
+  "name": "todo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @todo/shared && concurrently -k -n shared,api,web -c gray,green,blue \"npm run dev -w @todo/shared\" \"npm run dev -w @todo/api\" \"npm run dev -w @todo/web\"",
+    "build": "npm run build -w @todo/shared && npm run build -w @todo/api && npm run build -w @todo/web",
+    "typecheck": "npm run build -w @todo/shared && npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "typescript": "^5"
+  }
+}
