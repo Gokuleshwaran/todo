@@ -82,3 +82,78 @@ describe('GET /api/v1/my-day', () => {
     expect((await patch(task.id, { my_day_date: 'tomorrow' })).status).toBe(400);
   });
 });
+
+describe('GET /api/v1/my-day suggestions', () => {
+  const suggestions = async () =>
+    (await myDay()).body.data.suggestions as { task: { title: string }; reason: string }[];
+  const complete = (id: string) =>
+    request(app)
+      .patch(`/api/v1/tasks/${id}/complete`)
+      .set(ALICE_AUTH)
+      .send({ completed: true, today: TODAY });
+
+  it('suggests an unfinished task from a previous My Day', async () => {
+    await post({ title: 'Left over', my_day_date: '2026-12-13' });
+    await post({ title: 'Older', my_day_date: '2026-12-01' });
+
+    expect(await suggestions()).toMatchObject([
+      { task: { title: 'Left over' }, reason: 'carried_over' },
+      { task: { title: 'Older' }, reason: 'carried_over' },
+    ]);
+  });
+
+  it('suggests an overdue task', async () => {
+    await post({ title: 'Late', due_date: '2026-12-10' });
+
+    expect(await suggestions()).toMatchObject([{ task: { title: 'Late' }, reason: 'overdue' }]);
+  });
+
+  it('suggests a task due today that is not in My Day yet', async () => {
+    await post({ title: 'Due', due_date: TODAY });
+    await post({ title: 'Already planned', due_date: TODAY, my_day_date: TODAY });
+
+    expect(await suggestions()).toMatchObject([{ task: { title: 'Due' }, reason: 'due_today' }]);
+  });
+
+  it('gives one reason per task and orders carried over, overdue, due today', async () => {
+    await post({ title: 'Due', due_date: TODAY });
+    await post({ title: 'Late', due_date: '2026-12-10' });
+    // Left over and overdue at once: listed once, as carried over.
+    await post({ title: 'Both', due_date: '2026-12-09', my_day_date: '2026-12-13' });
+
+    expect(await suggestions()).toMatchObject([
+      { task: { title: 'Both' }, reason: 'carried_over' },
+      { task: { title: 'Late' }, reason: 'overdue' },
+      { task: { title: 'Due' }, reason: 'due_today' },
+    ]);
+  });
+
+  it('leaves out completed tasks, future tasks, subtasks and other users', async () => {
+    const done = (await post({ title: 'Done', due_date: '2026-12-10' })).body.data;
+    await complete(done.id);
+    const doneYesterday = (await post({ title: 'Done plan', my_day_date: '2026-12-13' })).body.data;
+    await complete(doneYesterday.id);
+    await post({ title: 'Future', due_date: '2026-12-20' });
+    await post({ title: 'No date' });
+    const parent = (await post({ title: 'Parent', due_date: '2026-12-20' })).body.data;
+    await request(app)
+      .post(`/api/v1/tasks/${parent.id}/subtasks`)
+      .set(ALICE_AUTH)
+      .send({ title: 'Step' });
+    await post({ title: "Bob's", due_date: '2026-12-10' }, BOB_AUTH);
+
+    expect(await suggestions()).toEqual([]);
+  });
+
+  it('a suggestion disappears once it is added or completed', async () => {
+    const late = (await post({ title: 'Late', due_date: '2026-12-10' })).body.data;
+    const due = (await post({ title: 'Due', due_date: TODAY })).body.data;
+
+    await patch(late.id, { my_day_date: TODAY });
+    await complete(due.id);
+
+    const day = (await myDay()).body.data;
+    expect(day.suggestions).toEqual([]);
+    expect(titles(day.tasks)).toEqual(['Late']);
+  });
+});

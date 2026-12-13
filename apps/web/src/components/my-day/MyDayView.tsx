@@ -6,6 +6,7 @@ import { TaskList } from '@/components/tasks/TaskList';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useMyDay } from '@/hooks/useMyDay';
 import { formatDuration } from '@/lib/duration';
+import { SuggestionsPanel } from './SuggestionsPanel';
 
 /** My Day: the tasks picked for today. It starts empty each new day. */
 export function MyDayView() {
@@ -38,6 +39,10 @@ export function MyDayView() {
 
       {/* Tasks added here are planned for today and due today. */}
       {today && <AddTaskInput defaults={{ due_date: today, my_day_date: today }} />}
+
+      {today && myDay.data && myDay.data.suggestions.length > 0 && (
+        <SuggestionsPanel suggestions={myDay.data.suggestions} today={today} />
+      )}
 
       <TaskList
         tasks={tasks ? [...open, ...done] : undefined}
