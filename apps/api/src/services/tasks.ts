@@ -5,7 +5,9 @@ import {
   UPCOMING_DAYS,
   type CompleteTaskInput,
   type CreateTaskData,
+  type CreateSubtaskData,
   type ListTasksQuery,
+  type Subtask,
   type Task,
   type TaskCounts,
   type TaskCountsQuery,
@@ -25,8 +27,31 @@ const SEARCH_LIMIT = 200;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
-function parseTask(row: unknown, tagIds: string[]): Task {
-  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds });
+function parseTask(row: unknown, tagIds: string[], subtasks: Subtask[] = []): Task {
+  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds, subtasks });
+}
+
+/** Subtasks per parent id, in their display order. */
+async function subtasksByParent(
+  db: SupabaseClient,
+  parentIds: string[],
+): Promise<Map<string, Subtask[]>> {
+  const byParent = new Map<string, Subtask[]>();
+  if (parentIds.length === 0) return byParent;
+
+  const { data, error } = await db
+    .from(TABLE)
+    .select('id, title, status, position, parent_id')
+    .in('parent_id', parentIds)
+    .order('position', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error) throw toHttpError(error);
+
+  for (const row of (data ?? []) as (Subtask & { parent_id: string })[]) {
+    const subtask = { id: row.id, title: row.title, status: row.status, position: row.position };
+    byParent.set(row.parent_id, [...(byParent.get(row.parent_id) ?? []), subtask]);
+  }
+  return byParent;
 }
 
 /** Tag ids per task id, for the given tasks. */
@@ -49,11 +74,9 @@ async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<
 
 async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
   const taskRows = rows as TaskRow[];
-  const byTask = await tagIdsByTask(
-    db,
-    taskRows.map((row) => row.id),
-  );
-  return taskRows.map((row) => parseTask(row, byTask.get(row.id) ?? []));
+  const ids = taskRows.map((row) => row.id);
+  const [tags, subtasks] = await Promise.all([tagIdsByTask(db, ids), subtasksByParent(db, ids)]);
+  return taskRows.map((row) => parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? []));
 }
 
 /** Every tag must exist and belong to the caller (Row Level Security hides the others). */
@@ -202,6 +225,28 @@ export async function createTask(db: SupabaseClient, input: CreateTaskData): Pro
   return parseTask(row, tagIds);
 }
 
+/** Adds a step to a task. Steps are one level deep: a subtask cannot have its own. */
+export async function createSubtask(
+  db: SupabaseClient,
+  parentId: string,
+  input: CreateSubtaskData,
+): Promise<Task> {
+  const parent = await findTask(db, parentId);
+  if (parent.parent_id) {
+    throw new HttpError(400, 'invalid_parent', 'A subtask cannot have subtasks of its own');
+  }
+
+  // New steps go to the end.
+  const last = Math.max(0, ...parent.subtasks.map((subtask) => subtask.position));
+  const { data, error } = await db
+    .from(TABLE)
+    .insert({ title: input.title, parent_id: parentId, position: last + 1 })
+    .select('*')
+    .single();
+  if (error) throw toHttpError(error);
+  return parseTask(data, []);
+}
+
 async function findTask(db: SupabaseClient, id: string): Promise<Task> {
   const { data, error } = await db.from(TABLE).select('*').eq('id', id).maybeSingle();
   if (error) throw toHttpError(error);
@@ -214,11 +259,7 @@ async function findTask(db: SupabaseClient, id: string): Promise<Task> {
 
 export async function getTask(db: SupabaseClient, id: string): Promise<TaskDetail> {
   const task = await findTask(db, id);
-
-  const { data, error } = await db.from(TABLE).select('id').eq('parent_id', id);
-  if (error) throw toHttpError(error);
-
-  return { ...task, subtask_count: data?.length ?? 0 };
+  return { ...task, subtask_count: task.subtasks.length };
 }
 
 export async function updateTask(
@@ -252,7 +293,7 @@ export async function updateTask(
   }
 
   if (tagIds) await setTaskTags(db, id, tagIds);
-  return parseTask(row, tagIds ?? existing.tag_ids);
+  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks);
 }
 
 /**
@@ -288,7 +329,7 @@ export async function setTaskCompleted(
     .select('*')
     .single();
   if (error) throw toHttpError(error);
-  return parseTask(data, existing.tag_ids);
+  return parseTask(data, existing.tag_ids, existing.subtasks);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */

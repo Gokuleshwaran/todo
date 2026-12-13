@@ -12,6 +12,7 @@ import { useUpdateTask } from '@/hooks/useTasks';
 import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { TagPicker } from '@/components/tags/TagPicker';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
+import { SubtaskList } from './SubtaskList';
 
 interface TaskDetailDialogProps {
   task: Task;
@@ -194,6 +195,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
             />
           </div>
         </div>
+
+        <SubtaskList parentId={task.id} subtasks={task.subtasks} />
 
         <TagPicker value={tagIds} onChange={setTagIds} />
 

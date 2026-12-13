@@ -17,6 +17,14 @@ export const timeStringSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Use a time in HH:MM format');
 
+/** A step of a task, as embedded in its parent. */
+export const subtaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: taskStatusSchema,
+  position: z.number(),
+});
+
 export const taskSchema = z.object({
   id: z.uuid(),
   user_id: z.uuid(),
@@ -37,6 +45,8 @@ export const taskSchema = z.object({
   completed_on: dateStringSchema.nullable(),
   /** Ids of the tags on this task. */
   tag_ids: z.array(z.uuid()),
+  /** The task's steps in order; always empty for a subtask (one level only). */
+  subtasks: z.array(subtaskSchema),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -85,6 +95,8 @@ export const updateTaskSchema = z
     project_id: z.uuid().nullable().optional(),
     /** Replaces the task's whole tag set. */
     tag_ids: tagIdsSchema.optional(),
+    /** Sort position among its siblings; used to reorder subtasks. */
+    position: z.number().finite().optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), {
     message: 'Provide at least one field to update',
@@ -93,6 +105,10 @@ export const updateTaskSchema = z
     path: ['due_time'],
     message: 'A due time needs a due date',
   });
+
+export const createSubtaskSchema = z.object({
+  title: titleSchema,
+});
 
 export const completeTaskSchema = z.object({
   completed: z.boolean(),
@@ -178,6 +194,9 @@ export const taskCountsSchema = z.object({
 
 export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
 export type TaskCounts = z.infer<typeof taskCountsSchema>;
+export type Subtask = z.infer<typeof subtaskSchema>;
+export type CreateSubtaskInput = z.input<typeof createSubtaskSchema>;
+export type CreateSubtaskData = z.output<typeof createSubtaskSchema>;
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type TaskDetail = z.infer<typeof taskDetailSchema>;

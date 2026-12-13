@@ -12,7 +12,9 @@ export type { LoginInput, SignupInput } from './schemas/auth';
 export {
   COMPLETED_PAGE_SIZE,
   completeTaskSchema,
+  createSubtaskSchema,
   createTaskSchema,
+  subtaskSchema,
   dateStringSchema,
   listTasksQuerySchema,
   SEARCH_MAX_LENGTH,
@@ -33,7 +35,10 @@ export {
 } from './schemas/task';
 export type {
   CompleteTaskInput,
+  CreateSubtaskData,
+  CreateSubtaskInput,
   CreateTaskData,
+  Subtask,
   CreateTaskInput,
   ListTasksQuery,
   Task,

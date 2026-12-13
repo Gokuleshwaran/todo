@@ -40,14 +40,14 @@ export const taskKeys = {
 };
 
 /** Task changes also move the per-project counts in the sidebar. */
-function refreshTaskData(queryClient: QueryClient): Promise<unknown> {
+export function refreshTaskData(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: taskKeys.all }),
     queryClient.invalidateQueries({ queryKey: ['projects'] }),
   ]);
 }
 
-const OPTIMISTIC_PREFIX = 'optimistic-';
+export const OPTIMISTIC_PREFIX = 'optimistic-';
 
 /** True while a task only exists in the cache and has not been saved yet. */
 export function isOptimistic(task: Pick<Task, 'id'>): boolean {
@@ -82,6 +82,7 @@ function optimisticTask(input: CreateTaskInput): Task {
     completed_at: null,
     completed_on: null,
     tag_ids: input.tag_ids ?? [],
+    subtasks: [],
     created_at: now,
     updated_at: now,
   };
@@ -124,10 +125,10 @@ export function useCreateTask(list?: TaskListParams) {
   });
 }
 
-type ListSnapshot = [QueryKey, Task[] | undefined][];
+export type ListSnapshot = [QueryKey, Task[] | undefined][];
 
 /** Applies `change` to every cached task list and returns what was there, for rollback. */
-function changeLists(
+export function changeLists(
   queryClient: QueryClient,
   change: (tasks: Task[], key: QueryKey) => Task[],
 ): ListSnapshot {
@@ -138,7 +139,7 @@ function changeLists(
   return snapshot;
 }
 
-function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | undefined): void {
+export function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | undefined): void {
   for (const [key, data] of snapshot ?? []) {
     queryClient.setQueryData(key, data);
   }

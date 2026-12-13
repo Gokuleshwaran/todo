@@ -60,6 +60,13 @@ export function TaskRow({
       >
         {task.title}
       </button>
+      {task.subtasks.length > 0 && (
+        <span className="shrink-0 text-xs opacity-70">
+          {task.subtasks.filter((subtask) => subtask.status === 'done').length}/
+          {task.subtasks.length}
+          <span className="sr-only"> subtasks done</span>
+        </span>
+      )}
       {meta}
       <TaskTags tagIds={task.tag_ids} />
       <PriorityFlag priority={task.priority} />

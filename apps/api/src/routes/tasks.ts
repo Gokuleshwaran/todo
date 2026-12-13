@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import {
   completeTaskSchema,
+  createSubtaskSchema,
   createTaskSchema,
   listTasksQuerySchema,
   taskCountsQuerySchema,
   taskIdParamsSchema,
   updateTaskSchema,
   type CompleteTaskInput,
+  type CreateSubtaskData,
   type CreateTaskData,
   type ListTasksQuery,
   type TaskCountsQuery,
@@ -16,6 +18,7 @@ import { getAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import {
   countTasks,
+  createSubtask,
   createTask,
   deleteTask,
   getTask,
@@ -80,3 +83,17 @@ tasksRouter.delete('/tasks/:id', validate({ params: taskIdParamsSchema }), async
   await deleteTask(supabase, String(req.params.id));
   res.status(204).end();
 });
+
+tasksRouter.post(
+  '/tasks/:id/subtasks',
+  validate({ params: taskIdParamsSchema, body: createSubtaskSchema }),
+  async (req, res) => {
+    const { supabase } = getAuth(req);
+    const data = await createSubtask(
+      supabase,
+      String(req.params.id),
+      req.body as CreateSubtaskData,
+    );
+    res.status(201).json({ data });
+  },
+);
