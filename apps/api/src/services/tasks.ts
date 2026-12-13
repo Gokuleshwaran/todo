@@ -331,12 +331,19 @@ export async function updateTask(
   /** Columns that follow from the request without being part of it. */
   let derived: Record<string, unknown> = {};
 
+  // A new reminder time arms the reminder again.
+  if (patch.remind_at !== undefined) {
+    // Stored in one format, whatever offset the browser sent.
+    if (patch.remind_at) patch.remind_at = new Date(patch.remind_at).toISOString();
+    derived = { reminded_at: null };
+  }
+
   // Moving to Done completes the task; moving out of Done reopens it.
   if (patch.status !== undefined && patch.status !== existing.status) {
     if (patch.status === 'done') {
-      derived = await completeChanges(db, existing, today ?? '');
+      derived = { ...derived, ...(await completeChanges(db, existing, today ?? '')) };
     } else if (existing.status === 'done') {
-      derived = { completed_at: null, completed_on: null };
+      derived = { ...derived, completed_at: null, completed_on: null };
     }
   }
 
@@ -443,7 +450,8 @@ async function createNextOccurrence(db: SupabaseClient, task: Task, today: strin
  * Everything that changes when a task is completed, whichever endpoint did it.
  * A repeating task hands its rule on to a new task: the finished one keeps its
  * history but loses the rule, so reopening and completing it again cannot
- * create a second copy. A timer running on the task is stopped.
+ * create a second copy. A timer running on the task is stopped and its
+ * reminder is cancelled.
  */
 async function completeChanges(
   db: SupabaseClient,
@@ -453,7 +461,12 @@ async function completeChanges(
   const repeats = Boolean(task.recurrence && task.due_date);
   if (repeats) await createNextOccurrence(db, task, today);
   await stopTimerOfTask(db, task.id);
-  return { ...completionPatch(true, today), ...(repeats ? { recurrence: null } : {}) };
+  return {
+    ...completionPatch(true, today),
+    // A finished task needs no reminder.
+    remind_at: null,
+    ...(repeats ? { recurrence: null } : {}),
+  };
 }
 
 /** Saves new positions for several tasks at once (drag and drop on the board). */

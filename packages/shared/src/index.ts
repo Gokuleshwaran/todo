@@ -138,3 +138,10 @@ export {
   saveReviewSchema,
 } from './schemas/review';
 export type { Review, ReviewNote, SaveReviewInput } from './schemas/review';
+export {
+  dueRemindersQuerySchema,
+  reminderAckSchema,
+  reminderSchema,
+  timestampSchema,
+} from './schemas/reminder';
+export type { DueRemindersQuery, Reminder, ReminderAck } from './schemas/reminder';

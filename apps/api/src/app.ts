@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './middleware/error';
 import { healthRouter } from './routes/health';
 import { myDayRouter } from './routes/myDay';
 import { projectsRouter } from './routes/projects';
+import { remindersRouter } from './routes/reminders';
 import { reviewsRouter } from './routes/reviews';
 import { tagsRouter } from './routes/tags';
 import { tasksRouter } from './routes/tasks';
@@ -37,6 +38,7 @@ export function createApp(env: Env, deps: Partial<AuthDeps> = {}): Express {
   v1.use(myDayRouter);
   v1.use(timeEntriesRouter);
   v1.use(reviewsRouter);
+  v1.use(remindersRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

@@ -112,6 +112,8 @@ export const updateTaskSchema = z
     my_day_date: dateStringSchema.nullable().optional(),
     /** Sort position among its siblings; used to reorder subtasks. */
     position: z.number().finite().optional(),
+    /** When to remind the user (ISO date and time with zone); null removes the reminder. */
+    remind_at: z.iso.datetime({ offset: true }).nullable().optional(),
     /** Board column. `done` completes the task, leaving `done` reopens it. */
     status: taskStatusSchema.optional(),
     /** The user's local date; needed when the status becomes `done`. */
