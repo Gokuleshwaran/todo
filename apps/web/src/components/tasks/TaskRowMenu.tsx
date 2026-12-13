@@ -9,6 +9,8 @@ interface TaskRowMenuProps {
   onDelete: () => void;
   /** When given, the menu offers to add the task to My Day or take it out. */
   myDay?: { planned: boolean; onToggle: () => void };
+  /** When given, the menu offers to start a focus (Pomodoro) session. */
+  onFocus?: () => void;
 }
 
 const itemClass = 'block w-full px-3 py-1.5 text-left text-sm hover:bg-foreground/5';
@@ -20,6 +22,7 @@ export function TaskRowMenu({
   onEdit,
   onDelete,
   myDay,
+  onFocus,
 }: TaskRowMenuProps) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -42,6 +45,11 @@ export function TaskRowMenu({
         <button type="button" className={itemClass} onClick={() => run(onEdit)}>
           Edit
         </button>
+        {onFocus && (
+          <button type="button" className={itemClass} onClick={() => run(onFocus)}>
+            Focus
+          </button>
+        )}
         {myDay && (
           <button type="button" className={itemClass} onClick={() => run(myDay.onToggle)}>
             {myDay.planned ? 'Remove from My Day' : 'Add to My Day'}

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { isOptimistic } from '@/hooks/useTasks';
 import { TaskTags } from '@/components/tags/TaskTags';
+import { PomodoroCount } from '@/components/timer/PomodoroCount';
 import { TimerButton } from '@/components/timer/TimerButton';
 import { TrackedTime } from '@/components/timer/TrackedTime';
 import { DueChip } from './DueChip';
@@ -22,6 +23,8 @@ interface TaskRowProps {
   onReschedule?: (task: Task) => void;
   /** Adds the task to today's My Day, or takes it out. */
   onToggleMyDay?: (task: Task) => void;
+  /** Starts a focus (Pomodoro) session on the task. */
+  onFocus?: (task: Task) => void;
   /** Extra details shown after the title, such as the project and completion time. */
   meta?: ReactNode;
 }
@@ -34,6 +37,7 @@ export function TaskRow({
   onDelete,
   onReschedule,
   onToggleMyDay,
+  onFocus,
   meta,
 }: TaskRowProps) {
   const inMyDay = today !== null && task.my_day_date === today;
@@ -76,6 +80,7 @@ export function TaskRow({
         </span>
       )}
       {meta}
+      <PomodoroCount taskId={task.id} />
       <TrackedTime seconds={task.tracked_seconds} />
       {inMyDay && <MyDayBadge />}
       <RepeatBadge rule={task.recurrence} />
@@ -99,6 +104,7 @@ export function TaskRow({
         disabled={saving}
         onEdit={() => onOpen(task)}
         onDelete={() => onDelete(task)}
+        onFocus={onFocus && !done ? () => onFocus(task) : undefined}
         myDay={
           onToggleMyDay && today
             ? { planned: inMyDay, onToggle: () => onToggleMyDay(task) }

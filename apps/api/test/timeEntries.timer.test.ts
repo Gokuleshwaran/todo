@@ -25,6 +25,7 @@ function seedRunning(taskId: string, minutes: number) {
       duration_seconds: null,
       entry_date: TODAY,
       kind: 'timer',
+      planned_seconds: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },

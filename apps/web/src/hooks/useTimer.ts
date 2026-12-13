@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { RunningEntry, TimeEntry } from '@todo/shared';
 import { apiFetch } from '@/lib/api';
+import { BREAK_ENDS_KEY } from '@/lib/pomodoro';
+import { setStoredValue } from './useStoredValue';
 import { taskKeys } from './useTasks';
 
 export const timeEntryKeys = {
   all: ['time-entries'] as const,
   running: () => [...timeEntryKeys.all, 'running'] as const,
+  day: (date: string | null) => [...timeEntryKeys.all, 'day', date] as const,
 };
 
 /** Tracked time shows on tasks, in My Day and in the review, so those are refreshed too. */
@@ -36,6 +39,18 @@ export interface StartTimerVariables {
   title: string;
   /** The user's local date. */
   today: string;
+  /** A focus session of this many seconds, instead of an open-ended timer. */
+  focusSeconds?: number;
+}
+
+/** Every time entry of one day; used for the Pomodoros-today count on tasks. */
+export function useDayEntries(date: string | null) {
+  return useQuery({
+    queryKey: timeEntryKeys.day(date),
+    queryFn: () => apiFetch<TimeEntry[]>(`/time-entries?date=${date}`),
+    enabled: date !== null,
+    staleTime: 30_000,
+  });
 }
 
 /** Starts a timer on a task; the server stops any timer that was running. */
@@ -43,9 +58,16 @@ export function useStartTimer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ task_id, today }: StartTimerVariables) =>
-      apiFetch<RunningEntry>('/time-entries/start', { method: 'POST', body: { task_id, today } }),
-    onMutate: async ({ task_id, title, today }) => {
+    mutationFn: ({ task_id, today, focusSeconds }: StartTimerVariables) =>
+      apiFetch<RunningEntry>('/time-entries/start', {
+        method: 'POST',
+        body: focusSeconds
+          ? { task_id, today, kind: 'pomodoro', planned_seconds: focusSeconds }
+          : { task_id, today },
+      }),
+    onMutate: async ({ task_id, title, today, focusSeconds }) => {
+      // Starting work ends a break.
+      setStoredValue(BREAK_ENDS_KEY, '');
       await queryClient.cancelQueries({ queryKey: timeEntryKeys.running() });
       const previous = queryClient.getQueryData<RunningEntry | null>(timeEntryKeys.running());
       const now = new Date().toISOString();
@@ -58,7 +80,8 @@ export function useStartTimer() {
         ended_at: null,
         duration_seconds: null,
         entry_date: today,
-        kind: 'timer',
+        kind: focusSeconds ? 'pomodoro' : 'timer',
+        planned_seconds: focusSeconds ?? null,
         created_at: now,
         updated_at: now,
       });

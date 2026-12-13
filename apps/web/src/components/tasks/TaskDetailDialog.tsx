@@ -13,6 +13,7 @@ import { useLocalToday } from '@/hooks/useLocalToday';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { TagPicker } from '@/components/tags/TagPicker';
+import { FocusButton } from '@/components/timer/FocusButton';
 import { TimerButton } from '@/components/timer/TimerButton';
 import { formatDuration } from '@/lib/duration';
 import { localToday } from '@/lib/dates';
@@ -226,6 +227,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
 
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {task.status !== 'done' && <TimerButton task={task} withLabel />}
+          {task.status !== 'done' && <FocusButton task={task} />}
           <span className="opacity-70">Time tracked: {formatDuration(task.tracked_seconds)}</span>
         </div>
 

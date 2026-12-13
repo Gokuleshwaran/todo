@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useStartFocus } from '@/hooks/useFocus';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useCompleteTask, useUpdateTask } from '@/hooks/useTasks';
 import { DeleteTaskDialog } from './DeleteTaskDialog';
@@ -36,6 +37,7 @@ export function TaskList({
   const completeTask = useCompleteTask();
   const updateTask = useUpdateTask();
   const toast = useToast();
+  const focus = useStartFocus();
 
   function setCompleted(task: Task, completed: boolean, offerUndo: boolean) {
     if (!today) return;
@@ -135,6 +137,7 @@ export function TaskList({
             onDelete={(target) => setDeleteId(target.id)}
             meta={renderMeta?.(task)}
             onToggleMyDay={toggleMyDay}
+            onFocus={focus.start}
             onReschedule={
               canReschedule && today ? (target) => setDueDate(target, today, true) : undefined
             }

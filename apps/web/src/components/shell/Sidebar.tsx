@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SidebarProjects } from '@/components/projects/SidebarProjects';
 import { ManageTagsButton } from '@/components/tags/ManageTagsButton';
+import { FocusSettingsButton } from '@/components/timer/FocusSettingsButton';
 import { NavLink } from './NavLink';
 import { NAV_ITEMS } from './navItems';
 
@@ -35,7 +36,10 @@ export function Sidebar() {
         <SidebarProjects />
       </Suspense>
 
-      <ManageTagsButton />
+      <div className="flex flex-col gap-0.5">
+        <ManageTagsButton />
+        <FocusSettingsButton />
+      </div>
     </aside>
   );
 }

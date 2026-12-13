@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   timeEntrySchema,
+  type ListTimeEntriesQuery,
   type RunningEntry,
   type StartTimerData,
   type TimeEntry,
@@ -39,7 +40,10 @@ export function elapsedSeconds(startedAt: string, now: Date): number {
 }
 
 async function finish(db: SupabaseClient, entry: TimeEntry, now: Date): Promise<TimeEntry> {
-  const seconds = elapsedSeconds(entry.started_at, now);
+  const elapsed = elapsedSeconds(entry.started_at, now);
+  // A focus session ends at its planned length, even when the stop arrives
+  // later (the tab was closed or asleep when the countdown ran out).
+  const seconds = entry.planned_seconds ? Math.min(elapsed, entry.planned_seconds) : elapsed;
   const { data, error } = await db
     .from(TABLE)
     .update({
@@ -86,11 +90,33 @@ export async function startTimer(
 
   const { data, error } = await db
     .from(TABLE)
-    .insert({ task_id: input.task_id, started_at: now.toISOString(), entry_date: input.today })
+    .insert({
+      task_id: input.task_id,
+      started_at: now.toISOString(),
+      entry_date: input.today,
+      kind: input.kind,
+      planned_seconds: input.planned_seconds ?? null,
+    })
     .select('*')
     .single();
   if (error) throw toHttpError(error);
   return { ...parseEntry(data), task_title: title };
+}
+
+/** Time entries of a task, of a day, or both; newest first. */
+export async function listTimeEntries(
+  db: SupabaseClient,
+  query: ListTimeEntriesQuery,
+): Promise<TimeEntry[]> {
+  let request = db.from(TABLE).select('*');
+  if (query.task_id) request = request.eq('task_id', query.task_id);
+  if (query.date) request = request.eq('entry_date', query.date);
+
+  const { data, error } = await request
+    .order('entry_date', { ascending: false })
+    .order('started_at', { ascending: false });
+  if (error) throw toHttpError(error);
+  return (data ?? []).map(parseEntry);
 }
 
 /** Seconds tracked per task id, over finished entries. */

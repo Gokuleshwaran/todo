@@ -21,6 +21,16 @@ function read(key: string): string | null {
   }
 }
 
+/** Writes a stored value from outside a component; every useStoredValue of that key follows. */
+export function setStoredValue(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // See read().
+  }
+  for (const listener of listeners) listener();
+}
+
 /**
  * A small setting remembered in this browser (localStorage). While the page
  * is pre-rendered on the server the fallback is used.
@@ -32,17 +42,7 @@ export function useStoredValue(key: string, fallback: string): [string, (value: 
     () => fallback,
   );
 
-  const setValue = useCallback(
-    (next: string) => {
-      try {
-        window.localStorage.setItem(key, next);
-      } catch {
-        // See read().
-      }
-      for (const listener of listeners) listener();
-    },
-    [key],
-  );
+  const setValue = useCallback((next: string) => setStoredValue(key, next), [key]);
 
   return [value, setValue];
 }
