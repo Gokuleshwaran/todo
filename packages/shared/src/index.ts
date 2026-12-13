@@ -130,3 +130,11 @@ export type {
   TimeEntry,
   TimeEntryKind,
 } from './schemas/timeEntry';
+export {
+  REVIEW_NOTE_MAX_LENGTH,
+  reviewDateParamsSchema,
+  reviewNoteSchema,
+  reviewSchema,
+  saveReviewSchema,
+} from './schemas/review';
+export type { Review, ReviewNote, SaveReviewInput } from './schemas/review';
