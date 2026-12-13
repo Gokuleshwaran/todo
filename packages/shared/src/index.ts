@@ -10,8 +10,11 @@ export {
 } from './schemas/auth';
 export type { LoginInput, SignupInput } from './schemas/auth';
 export {
+  BOARD_DONE_DAYS,
   COMPLETED_PAGE_SIZE,
   completeTaskSchema,
+  REORDER_MAX_ITEMS,
+  reorderTasksSchema,
   createSubtaskSchema,
   createTaskSchema,
   subtaskSchema,
@@ -37,6 +40,7 @@ export type {
   CompleteTaskInput,
   CreateSubtaskData,
   CreateSubtaskInput,
+  ReorderTasksInput,
   CreateTaskData,
   Subtask,
   CreateTaskInput,

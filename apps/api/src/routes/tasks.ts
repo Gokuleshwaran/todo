@@ -4,6 +4,7 @@ import {
   createSubtaskSchema,
   createTaskSchema,
   listTasksQuerySchema,
+  reorderTasksSchema,
   taskCountsQuerySchema,
   taskIdParamsSchema,
   updateTaskSchema,
@@ -11,6 +12,7 @@ import {
   type CreateSubtaskData,
   type CreateTaskData,
   type ListTasksQuery,
+  type ReorderTasksInput,
   type TaskCountsQuery,
   type UpdateTaskData,
 } from '@todo/shared';
@@ -23,6 +25,7 @@ import {
   deleteTask,
   getTask,
   listTasks,
+  reorderTasks,
   setTaskCompleted,
   updateTask,
 } from '../services/tasks';
@@ -51,6 +54,13 @@ tasksRouter.post('/tasks', validate({ body: createTaskSchema }), async (req, res
 tasksRouter.get('/tasks/:id', validate({ params: taskIdParamsSchema }), async (req, res) => {
   const { supabase } = getAuth(req);
   const data = await getTask(supabase, String(req.params.id));
+  res.json({ data });
+});
+
+// Registered before /tasks/:id so "reorder" is not read as a task id.
+tasksRouter.patch('/tasks/reorder', validate({ body: reorderTasksSchema }), async (req, res) => {
+  const { supabase } = getAuth(req);
+  const data = await reorderTasks(supabase, req.body as ReorderTasksInput);
   res.json({ data });
 });
 

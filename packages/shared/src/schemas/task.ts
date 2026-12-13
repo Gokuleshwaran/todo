@@ -106,9 +106,17 @@ export const updateTaskSchema = z
     recurrence: recurrenceSchema.nullable().optional(),
     /** Sort position among its siblings; used to reorder subtasks. */
     position: z.number().finite().optional(),
+    /** Board column. `done` completes the task, leaving `done` reopens it. */
+    status: taskStatusSchema.optional(),
+    /** The user's local date; needed when the status becomes `done`. */
+    today: dateStringSchema.optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), {
     message: 'Provide at least one field to update',
+  })
+  .refine((value) => value.status !== 'done' || Boolean(value.today), {
+    path: ['today'],
+    message: 'today is required to complete a task',
   })
   .refine((value) => !(value.due_date === null && value.due_time), {
     path: ['due_time'],
@@ -118,6 +126,19 @@ export const updateTaskSchema = z
     path: ['recurrence'],
     message: 'A repeating task needs a due date',
   });
+
+export const REORDER_MAX_ITEMS = 500;
+
+/** New positions for a set of tasks, as sent after a drag on the board. */
+export const reorderTasksSchema = z.object({
+  items: z
+    .array(z.object({ id: z.uuid(), position: z.number().finite() }))
+    .min(1)
+    .max(REORDER_MAX_ITEMS)
+    .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+      message: 'Each task can appear only once',
+    }),
+});
 
 export const createSubtaskSchema = z.object({
   title: titleSchema,
@@ -141,6 +162,9 @@ export const COMPLETED_PAGE_SIZE = 200;
 /** How many days the Upcoming view covers, starting with today. */
 export const UPCOMING_DAYS = 7;
 
+/** The board's Done column shows tasks completed in this many days, today included. */
+export const BOARD_DONE_DAYS = 7;
+
 export const taskListViewSchema = z.enum([
   'all',
   'today',
@@ -148,6 +172,8 @@ export const taskListViewSchema = z.enum([
   'inbox',
   'completed',
   'project',
+  // Open tasks plus the ones completed recently, ordered by position.
+  'board',
   // Every task, open or done; meant to be narrowed with the filters below.
   'search',
 ]);
@@ -155,7 +181,7 @@ export const taskListViewSchema = z.enum([
 export const listTasksQuerySchema = z
   .object({
     view: taskListViewSchema.default('all'),
-    /** The user's local date; required for the `today` and `upcoming` views. */
+    /** The user's local date; required for the `today`, `upcoming` and `board` views. */
     today: dateStringSchema.optional(),
     /** Required for the `project` view; a filter in the other views. */
     project_id: z.uuid().optional(),
@@ -177,7 +203,7 @@ export const listTasksQuerySchema = z
       .refine((value) => !Number.isNaN(Date.parse(value)), 'before must be a timestamp')
       .optional(),
   })
-  .refine((value) => !['today', 'upcoming'].includes(value.view) || Boolean(value.today), {
+  .refine((value) => !['today', 'upcoming', 'board'].includes(value.view) || Boolean(value.today), {
     path: ['today'],
     message: 'today is required for this view',
   })
@@ -207,6 +233,7 @@ export const taskCountsSchema = z.object({
 
 export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
 export type TaskCounts = z.infer<typeof taskCountsSchema>;
+export type ReorderTasksInput = z.infer<typeof reorderTasksSchema>;
 export type Subtask = z.infer<typeof subtaskSchema>;
 export type CreateSubtaskInput = z.input<typeof createSubtaskSchema>;
 export type CreateSubtaskData = z.output<typeof createSubtaskSchema>;
