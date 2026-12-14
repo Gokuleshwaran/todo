@@ -39,6 +39,7 @@ export function createTasksTestApp() {
     planned_seconds: null,
   });
   db.setDefaults('daily_reviews', { note: null });
+  db.setDefaults('user_settings', { daily_task_goal: null });
   const app = createApp(testEnv, createFakeAuth(db, { 'alice-token': ALICE, 'bob-token': BOB }));
   return { app, db };
 }

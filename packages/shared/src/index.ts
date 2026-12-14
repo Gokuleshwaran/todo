@@ -156,3 +156,11 @@ export {
   statsSchema,
 } from './schemas/stats';
 export type { Stats, StatsQuery } from './schemas/stats';
+export {
+  DAILY_TASK_GOAL_MAX,
+  DAILY_TASK_GOAL_MIN,
+  dailyTaskGoalSchema,
+  saveSettingsSchema,
+  settingsSchema,
+} from './schemas/settings';
+export type { SaveSettingsInput, Settings } from './schemas/settings';
