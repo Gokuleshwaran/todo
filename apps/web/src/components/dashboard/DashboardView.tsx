@@ -2,23 +2,32 @@
 
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { STATS_DEFAULT_PERIOD, STATS_PERIODS, STATS_WEEKS, type StatsPeriod } from '@todo/shared';
+import { STATS_WEEKS } from '@todo/shared';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useStats } from '@/hooks/useStats';
 import { shiftDays } from '@/lib/calendar';
-import { isEmptyStats } from '@/lib/stats';
+import {
+  isEmptyStats,
+  rangeDates,
+  STATS_RANGE_LABELS,
+  STATS_RANGE_PHRASES,
+  STATS_RANGES,
+  type StatsRange,
+} from '@/lib/stats';
 import { CompletedChart } from './CompletedChart';
 import { StatTiles } from './StatTiles';
 import { TimeByProject } from './TimeByProject';
 
 const day = (date: string, pattern: string) => format(parseISO(date), pattern);
 
-/** The dashboard: streaks, completion rate, completed tasks over time and time per project. */
+/** The dashboard: headline numbers, completed tasks over time and time per project. */
 export function DashboardView() {
   const today = useLocalToday();
-  const [days, setDays] = useState<StatsPeriod>(STATS_DEFAULT_PERIOD);
-  const stats = useStats(today, days);
+  const [range, setRange] = useState<StatsRange>('7d');
+  const dates = today ? rangeDates(range, today) : null;
+  const stats = useStats(dates?.from ?? null, dates?.to ?? null, today);
   const data = stats.data;
+  const period = STATS_RANGE_PHRASES[range];
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -26,20 +35,20 @@ export function DashboardView() {
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
         <div
           role="group"
-          aria-label="Period"
+          aria-label="Range"
           className="flex rounded-md border border-foreground/20"
         >
-          {STATS_PERIODS.map((period) => (
+          {STATS_RANGES.map((option) => (
             <button
-              key={period}
+              key={option}
               type="button"
-              aria-pressed={period === days}
-              onClick={() => setDays(period)}
+              aria-pressed={option === range}
+              onClick={() => setRange(option)}
               className={`px-3 py-1.5 text-sm first:rounded-l-md last:rounded-r-md ${
-                period === days ? 'bg-foreground/10 font-medium' : 'hover:bg-foreground/5'
+                option === range ? 'bg-foreground/10 font-medium' : 'hover:bg-foreground/5'
               }`}
             >
-              {period} days
+              {STATS_RANGE_LABELS[option]}
             </button>
           ))}
         </div>
@@ -66,35 +75,39 @@ export function DashboardView() {
         </p>
       )}
 
-      {data && !stats.isError && !isEmptyStats(data) && (
+      {data && today && !stats.isError && !isEmptyStats(data) && (
         <div
           className={`flex flex-col gap-8 ${stats.isPlaceholderData ? 'opacity-60' : ''}`}
           aria-busy={stats.isPlaceholderData}
         >
-          <StatTiles stats={data} />
+          <StatTiles stats={data} period={period} />
           <div className="grid gap-8 lg:grid-cols-2">
             <CompletedChart
-              title={`Completed per day, last ${data.days} days`}
+              title={`Completed per day, ${period}`}
               unit="Day"
-              points={data.completed_per_day.map((item) => ({
+              points={data.per_day.map((item) => ({
                 key: item.date,
                 tick: day(item.date, 'd MMM'),
-                label: day(item.date, 'EEEE d MMMM'),
-                count: item.count,
+                label: day(item.date, 'EEEE d MMMM') + (item.date === today ? ' (today)' : ''),
+                count: item.completed,
+                current: item.date === today,
               }))}
             />
             <CompletedChart
               title={`Completed per week, last ${STATS_WEEKS} weeks`}
               unit="Week"
-              points={data.completed_per_week.map((item) => ({
+              points={data.per_week.map((item, index) => ({
                 key: item.week_start,
                 tick: day(item.week_start, 'd MMM'),
-                label: `${day(item.week_start, 'd MMM')} – ${day(shiftDays(item.week_start, 6), 'd MMM')}`,
-                count: item.count,
+                label:
+                  `${day(item.week_start, 'd MMM')} – ${day(shiftDays(item.week_start, 6), 'd MMM')}` +
+                  (index === data.per_week.length - 1 ? ' (this week)' : ''),
+                count: item.completed,
+                current: index === data.per_week.length - 1,
               }))}
             />
           </div>
-          <TimeByProject stats={data} />
+          <TimeByProject stats={data} period={period} />
         </div>
       )}
     </div>

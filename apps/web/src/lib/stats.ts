@@ -1,18 +1,39 @@
 import type { Stats } from '@todo/shared';
+import { shiftDays } from './calendar';
 
-/** True when there is nothing at all to chart yet. */
-export function isEmptyStats(stats: Stats): boolean {
-  return (
-    stats.streak.longest === 0 &&
-    stats.completion_rate.total === 0 &&
-    stats.total_seconds === 0 &&
-    stats.completed_per_week.every((week) => week.count === 0)
-  );
+export const STATS_RANGES = ['7d', '30d', 'month'] as const;
+export type StatsRange = (typeof STATS_RANGES)[number];
+
+export const STATS_RANGE_LABELS: Record<StatsRange, string> = {
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  month: 'This month',
+};
+
+/** The same ranges inside a sentence, such as "No time tracked in the last 7 days". */
+export const STATS_RANGE_PHRASES: Record<StatsRange, string> = {
+  '7d': 'the last 7 days',
+  '30d': 'the last 30 days',
+  month: 'this month',
+};
+
+/** First and last day of a range that ends on `today` (`YYYY-MM-DD`). */
+export function rangeDates(range: StatsRange, today: string): { from: string; to: string } {
+  if (range === 'month') return { from: `${today.slice(0, 8)}01`, to: today };
+  return { from: shiftDays(today, range === '7d' ? -6 : -29), to: today };
 }
 
-/** Tasks completed in the period. */
-export function completedInPeriod(stats: Stats): number {
-  return stats.completed_per_day.reduce((total, day) => total + day.count, 0);
+/** True when the account has nothing at all to show yet. */
+export function isEmptyStats(stats: Stats): boolean {
+  const { summary } = stats;
+  return (
+    summary.open === 0 &&
+    summary.longest_streak === 0 &&
+    summary.completed_in_range === 0 &&
+    summary.completion_rate.total === 0 &&
+    summary.tracked_seconds === 0 &&
+    stats.per_week.every((week) => week.completed === 0)
+  );
 }
 
 /** A 0–1 share as a whole percentage, or a dash when there is nothing to divide by. */

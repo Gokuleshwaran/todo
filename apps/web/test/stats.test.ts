@@ -1,43 +1,54 @@
 import type { Stats } from '@todo/shared';
 import { describe, expect, it } from 'vitest';
-import { completedInPeriod, formatRate, isEmptyStats, pluralize } from '../src/lib/stats';
+import { formatRate, isEmptyStats, pluralize, rangeDates } from '../src/lib/stats';
 
 const empty: Stats = {
   from: '2026-12-08',
   to: '2026-12-14',
-  days: 7,
-  completed_per_day: [
-    { date: '2026-12-13', count: 0 },
-    { date: '2026-12-14', count: 0 },
-  ],
-  completed_per_week: [{ week_start: '2026-12-14', count: 0 }],
-  streak: { current: 0, longest: 0 },
-  completion_rate: { done: 0, total: 0, rate: null },
-  total_seconds: 0,
-  time_by_project: [],
+  summary: {
+    completed_in_range: 0,
+    completed_today: 0,
+    open: 0,
+    overdue: 0,
+    streak_days: 0,
+    longest_streak: 0,
+    completion_rate: { done: 0, total: 0, rate: null },
+    tracked_seconds: 0,
+  },
+  per_day: [{ date: '2026-12-14', completed: 0, tracked_seconds: 0 }],
+  per_week: [{ week_start: '2026-12-14', completed: 0 }],
+  per_project: [],
 };
+const withSummary = (patch: Partial<Stats['summary']>): Stats => ({
+  ...empty,
+  summary: { ...empty.summary, ...patch },
+});
+
+describe('rangeDates', () => {
+  it('ends on today and counts today as one of the days', () => {
+    expect(rangeDates('7d', '2026-12-14')).toEqual({ from: '2026-12-08', to: '2026-12-14' });
+    expect(rangeDates('30d', '2026-12-14')).toEqual({ from: '2026-11-15', to: '2026-12-14' });
+  });
+
+  it('starts "this month" on the first, also on the first itself', () => {
+    expect(rangeDates('month', '2026-12-14')).toEqual({ from: '2026-12-01', to: '2026-12-14' });
+    expect(rangeDates('month', '2027-03-01')).toEqual({ from: '2027-03-01', to: '2027-03-01' });
+  });
+
+  it('crosses a year boundary', () => {
+    expect(rangeDates('7d', '2027-01-03')).toEqual({ from: '2026-12-28', to: '2027-01-03' });
+  });
+});
 
 describe('isEmptyStats', () => {
   it('is true only when there is nothing to show', () => {
     expect(isEmptyStats(empty)).toBe(true);
-    expect(isEmptyStats({ ...empty, total_seconds: 60 })).toBe(false);
-    expect(isEmptyStats({ ...empty, streak: { current: 0, longest: 2 } })).toBe(false);
-    expect(isEmptyStats({ ...empty, completion_rate: { done: 0, total: 1, rate: 0 } })).toBe(false);
-  });
-});
-
-describe('completedInPeriod', () => {
-  it('adds up the days', () => {
-    expect(completedInPeriod(empty)).toBe(0);
-    expect(
-      completedInPeriod({
-        ...empty,
-        completed_per_day: [
-          { date: '2026-12-13', count: 2 },
-          { date: '2026-12-14', count: 3 },
-        ],
-      }),
-    ).toBe(5);
+    expect(isEmptyStats(withSummary({ open: 1 }))).toBe(false);
+    expect(isEmptyStats(withSummary({ tracked_seconds: 60 }))).toBe(false);
+    expect(isEmptyStats(withSummary({ longest_streak: 2 }))).toBe(false);
+    expect(isEmptyStats({ ...empty, per_week: [{ week_start: '2026-12-14', completed: 1 }] })).toBe(
+      false,
+    );
   });
 });
 

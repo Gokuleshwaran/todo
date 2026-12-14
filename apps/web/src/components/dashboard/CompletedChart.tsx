@@ -1,7 +1,16 @@
 'use client';
 
 import { useId } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { CompletedTooltip } from './CompletedTooltip';
 
 export interface CompletedPoint {
@@ -12,6 +21,8 @@ export interface CompletedPoint {
   /** Full text for the tooltip and the table. */
   label: string;
   count: number;
+  /** Today, or the current week: drawn at full strength, the other bars lighter. */
+  current?: boolean;
 }
 
 interface CompletedChartProps {
@@ -50,13 +61,14 @@ export function CompletedChart({ title, unit, points }: CompletedChartProps) {
               cursor={{ fill: 'var(--chart-grid)' }}
               isAnimationActive={false}
             />
-            <Bar
-              dataKey="count"
-              fill="var(--chart-1)"
-              radius={[4, 4, 0, 0]}
-              maxBarSize={24}
-              isAnimationActive={false}
-            />
+            <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+              {points.map((point) => (
+                <Cell
+                  key={point.key}
+                  fill={point.current ? 'var(--chart-1)' : 'var(--chart-1-soft)'}
+                />
+              ))}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>

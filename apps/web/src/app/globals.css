@@ -12,6 +12,7 @@
   --danger: #dc2626;
   /* Charts: one series colour, with quiet axes and grid. */
   --chart-1: #257de0;
+  --chart-1-soft: #9cc3f2;
   --chart-axis: #666666;
   --chart-grid: rgb(23 23 23 / 0.1);
 }
@@ -22,6 +23,7 @@
   --foreground: #ededed;
   --danger: #f87171;
   --chart-1: #338ced;
+  --chart-1-soft: #1f4f85;
   --chart-axis: #9c9c9c;
   --chart-grid: rgb(237 237 237 / 0.12);
 }
@@ -33,6 +35,7 @@
     --foreground: #ededed;
     --danger: #f87171;
     --chart-1: #338ced;
+    --chart-1-soft: #1f4f85;
     --chart-axis: #9c9c9c;
     --chart-grid: rgb(237 237 237 / 0.12);
   }

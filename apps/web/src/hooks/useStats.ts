@@ -1,19 +1,19 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Stats, StatsPeriod } from '@todo/shared';
+import type { Stats } from '@todo/shared';
 import { apiFetch } from '@/lib/api';
 import { taskKeys } from './useTasks';
 
 /** Under the task keys: completing a task or tracking time changes the numbers. */
-const statsKey = (today: string | null, days: StatsPeriod) =>
-  [...taskKeys.all, 'stats', today, days] as const;
+const statsKey = (from: string | null, to: string | null, today: string | null) =>
+  [...taskKeys.all, 'stats', from, to, today] as const;
 
-/** The dashboard numbers for the `days` days ending on `today`. */
-export function useStats(today: string | null, days: StatsPeriod) {
+/** The dashboard numbers for the days `from`–`to`; `today` is the user's local date. */
+export function useStats(from: string | null, to: string | null, today: string | null) {
   return useQuery({
-    queryKey: statsKey(today, days),
-    queryFn: () => apiFetch<Stats>(`/stats?today=${today}&days=${days}`),
-    enabled: today !== null,
-    // Switching the period keeps the old numbers on screen until the new ones arrive.
+    queryKey: statsKey(from, to, today),
+    queryFn: () => apiFetch<Stats>(`/stats?from=${from}&to=${to}&today=${today}`),
+    enabled: from !== null && to !== null && today !== null,
+    // Switching the range keeps the old numbers on screen until the new ones arrive.
     placeholderData: keepPreviousData,
   });
 }
