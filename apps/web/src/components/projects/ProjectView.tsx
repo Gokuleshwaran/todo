@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { TaskListView } from '@/components/tasks/TaskListView';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useProjects, useUpdateProject } from '@/hooks/useProjects';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
@@ -19,21 +21,16 @@ export function ProjectView() {
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
 
   if (projects.isPending) {
-    return (
-      <p role="status" className="text-sm opacity-70">
-        Loading project…
-      </p>
-    );
+    return <LoadingState label="Loading project…" />;
   }
 
   if (projects.isError) {
     return (
-      <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-        <span>Could not load the project.</span>
-        <button type="button" className="underline" onClick={() => void projects.refetch()}>
-          Try again
-        </button>
-      </div>
+      <ErrorState
+        message="Could not load the project."
+        error={projects.error}
+        onRetry={() => void projects.refetch()}
+      />
     );
   }
 

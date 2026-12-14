@@ -14,6 +14,9 @@ import {
   STATS_RANGES,
   type StatsRange,
 } from '@/lib/stats';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { CompletedChart } from './CompletedChart';
 import { ProjectChart } from './ProjectChart';
 import { StatTiles } from './StatTiles';
@@ -55,24 +58,22 @@ export function DashboardView() {
       </div>
 
       {(!today || stats.isPending) && (
-        <p role="status" className="text-sm opacity-70">
-          Loading your stats…
-        </p>
+        <LoadingState label="Loading your stats…" shape="dashboard" />
       )}
 
       {stats.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-          <span>Could not load your stats.</span>
-          <button type="button" onClick={() => void stats.refetch()} className="underline">
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load your stats."
+          error={stats.error}
+          onRetry={() => void stats.refetch()}
+        />
       )}
 
       {data && !stats.isError && isEmptyStats(data) && (
-        <p className="text-sm opacity-70">
-          Nothing to show yet. Complete a task or track some time and your stats will appear here.
-        </p>
+        <EmptyState
+          message="Nothing to show yet. Add a task, complete it or track some time, and your stats appear here."
+          offerAdd
+        />
       )}
 
       {data && today && !stats.isError && !isEmptyStats(data) && (

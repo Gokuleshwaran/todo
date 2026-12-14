@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useProjects } from '@/hooks/useProjects';
 import { useReview } from '@/hooks/useReview';
@@ -23,11 +25,7 @@ export function ReviewView() {
   const projects = useProjects();
 
   if (!date) {
-    return (
-      <p role="status" className="py-4 text-sm opacity-70">
-        Loading the review…
-      </p>
-    );
+    return <LoadingState label="Loading the review…" />;
   }
 
   const data = review.data;
@@ -74,19 +72,14 @@ export function ReviewView() {
         </div>
       </div>
 
-      {review.isPending && (
-        <p role="status" className="text-sm opacity-70">
-          Loading the review…
-        </p>
-      )}
+      {review.isPending && <LoadingState label="Loading the review…" />}
 
       {review.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-          <span>Could not load the review for this day.</span>
-          <button type="button" onClick={() => void review.refetch()} className="underline">
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load the review for this day."
+          error={review.error}
+          onRetry={() => void review.refetch()}
+        />
       )}
 
       {data && (

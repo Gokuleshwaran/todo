@@ -17,6 +17,9 @@ import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import type { Task, TaskStatus } from '@todo/shared';
 import { DeleteTaskDialog } from '@/components/tasks/DeleteTaskDialog';
 import { TaskDetailDialog } from '@/components/tasks/TaskDetailDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useMoveCard } from '@/hooks/useBoard';
 import { useLocalToday } from '@/hooks/useLocalToday';
@@ -181,26 +184,21 @@ export function BoardView() {
       </div>
 
       {(tasks.isPending || today === null) && (
-        <p role="status" className="py-4 text-sm opacity-70">
-          Loading the board…
-        </p>
+        <LoadingState label="Loading the board…" shape="board" />
       )}
 
       {tasks.isError && (
-        <div role="alert" className="flex items-center gap-3 py-4 text-sm text-danger">
-          <span>Could not load the board.</span>
-          <button type="button" onClick={() => void tasks.refetch()} className="underline">
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load the board."
+          error={tasks.error}
+          onRetry={() => void tasks.refetch()}
+        />
       )}
 
       {tasks.data && (
         <>
           {tasks.data.length === 0 && (
-            <p className="text-sm opacity-70">
-              No tasks here yet. Add one with Quick add and it appears under Todo.
-            </p>
+            <EmptyState message="No tasks here yet. Add one and it appears under Todo." offerAdd />
           )}
           <p className="sr-only" id="board-help">
             To move a card with the keyboard, focus it, press Space, use the arrow keys, and press

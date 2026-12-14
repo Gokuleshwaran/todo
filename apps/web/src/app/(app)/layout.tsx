@@ -1,4 +1,5 @@
 import { ReminderWatcher } from '@/components/reminders/ReminderWatcher';
+import { ConnectionBanner } from '@/components/shell/ConnectionBanner';
 import { NavDrawerProvider } from '@/components/shell/NavDrawerProvider';
 import { OverdueTitle } from '@/components/shell/OverdueTitle';
 import { Sidebar } from '@/components/shell/Sidebar';
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBar />
+            <ConnectionBanner />
             <main className="flex-1 p-4 md:p-6">{children}</main>
           </div>
         </div>

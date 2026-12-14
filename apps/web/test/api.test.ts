@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, createApiFetch, type ApiDeps } from '../src/lib/api';
+import {
+  ApiNetworkError,
+  ApiRequestError,
+  createApiFetch,
+  errorMessage,
+  type ApiDeps,
+} from '../src/lib/api';
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -92,5 +98,55 @@ describe('apiFetch', () => {
     const { apiFetch } = setup(new Response(null, { status: 204 }));
 
     await expect(apiFetch('/tasks/t1', { method: 'DELETE' })).resolves.toBeUndefined();
+  });
+});
+
+describe('apiFetch when the API cannot be reached', () => {
+  function offline() {
+    const onReachable = vi.fn();
+    const deps: ApiDeps = {
+      baseUrl: 'http://api.test/api/v1',
+      fetch: vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
+      getAccessToken: async () => 'token-123',
+      onUnauthorized: vi.fn().mockResolvedValue(undefined),
+      onReachable,
+    };
+    return { apiFetch: createApiFetch(deps), onReachable };
+  }
+
+  it('throws a network error and reports the API as unreachable', async () => {
+    const { apiFetch, onReachable } = offline();
+
+    const error = await apiFetch('/tasks').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiNetworkError);
+    expect(error).toMatchObject({ status: 0, code: 'network_error' });
+    expect(errorMessage(error)).toBe('Cannot reach the server.');
+    expect(onReachable).toHaveBeenCalledWith(false);
+  });
+
+  it('reports the API as reachable when it answers, even with an error', async () => {
+    const onReachable = vi.fn();
+    const deps: ApiDeps = {
+      baseUrl: 'http://api.test/api/v1',
+      fetch: vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(json(404, { error: { code: 'not_found', message: 'Task not found' } })),
+      getAccessToken: async () => null,
+      onUnauthorized: vi.fn().mockResolvedValue(undefined),
+      onReachable,
+    };
+
+    const error = await createApiFetch(deps)('/tasks/x').catch((caught: unknown) => caught);
+
+    expect(onReachable).toHaveBeenCalledWith(true);
+    expect(errorMessage(error)).toBe('Task not found');
+  });
+
+  it('has no message to show for an error without the API format', () => {
+    expect(errorMessage(new Error('boom'))).toBeNull();
+    expect(
+      errorMessage(new ApiRequestError(500, 'unknown_error', 'The request failed')),
+    ).toBeNull();
   });
 });

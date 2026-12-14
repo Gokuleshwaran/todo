@@ -181,6 +181,7 @@ export function SearchView() {
             tasks={results.data}
             isLoading={results.isPending}
             isError={results.isError}
+            error={results.error}
             onRetry={() => void results.refetch()}
             emptyMessage="No tasks match. Check the spelling, or remove a filter to widen the search."
           />

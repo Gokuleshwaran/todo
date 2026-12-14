@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { QUICK_ADD_EVENT } from '@/lib/quickAdd';
 import { isPlainShortcut } from '@/lib/shortcuts';
 import { QuickAddDialog } from './QuickAddDialog';
 
@@ -19,8 +20,15 @@ export function QuickAddButton() {
       setOpen(true);
     }
 
+    // An empty view's "Add a task" button asks for the dialog this way.
+    const handleRequest = () => setOpen(true);
+
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener(QUICK_ADD_EVENT, handleRequest);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(QUICK_ADD_EVENT, handleRequest);
+    };
   }, []);
 
   return (

@@ -16,6 +16,9 @@ import { TaskDetailDialog } from '@/components/tasks/TaskDetailDialog';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useProjects } from '@/hooks/useProjects';
 import { useTasks, useUpdateTask, type TaskListParams } from '@/hooks/useTasks';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { dayHeading } from '@/lib/dates';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -136,11 +139,7 @@ export function CalendarView() {
   }
 
   if (!today || !current) {
-    return (
-      <p role="status" className="py-4 text-sm opacity-70">
-        Loading the calendar…
-      </p>
-    );
+    return <LoadingState label="Loading the calendar…" shape="calendar" />;
   }
 
   /** The day the view moves to: a week or a month away. */
@@ -203,23 +202,24 @@ export function CalendarView() {
       </div>
 
       {tasks.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-          <span>Could not load the tasks for this period.</span>
-          <button type="button" onClick={() => void tasks.refetch()} className="underline">
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load the tasks for this period."
+          error={tasks.error}
+          onRetry={() => void tasks.refetch()}
+        />
       )}
 
       {tasks.data?.length === 0 && (
-        <p className="text-sm opacity-70">
-          No tasks are due in this period.{' '}
-          {mode === 'week'
-            ? 'Use the input under a day to add one.'
-            : compact
-              ? 'Pick a day and add one below.'
-              : 'Click a day to add one.'}
-        </p>
+        <EmptyState
+          message={
+            'No tasks are due in this period. ' +
+            (mode === 'week'
+              ? 'Use the input under a day to add one.'
+              : compact
+                ? 'Pick a day and add one below.'
+                : 'Click a day to add one.')
+          }
+        />
       )}
 
       <DndContext

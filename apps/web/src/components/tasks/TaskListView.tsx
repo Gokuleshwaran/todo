@@ -58,6 +58,7 @@ export function TaskListView({
         tasks={tasks.data}
         isLoading={tasks.isPending}
         isError={tasks.isError}
+        error={tasks.error}
         onRetry={() => void tasks.refetch()}
         emptyMessage={emptyMessage}
       />
