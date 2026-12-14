@@ -5,6 +5,7 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 
 import type { Stats } from '@todo/shared';
 import { formatDuration } from '@/lib/duration';
 import { pluralize, projectRows, type ProjectMeasure } from '@/lib/stats';
+import { MeasureToggle } from './MeasureToggle';
 import { ProjectTooltip } from './ProjectTooltip';
 
 interface ProjectChartProps {
@@ -40,25 +41,12 @@ export function ProjectChart({ stats, period }: ProjectChartProps) {
         <h3 id="dashboard-project-heading" className="text-sm font-semibold">
           Per project
         </h3>
-        <div
-          role="group"
-          aria-label="Show per project"
-          className="flex rounded-md border border-foreground/20"
-        >
-          {MEASURES.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={option.value === measure}
-              onClick={() => setMeasure(option.value)}
-              className={`px-3 py-1.5 text-xs first:rounded-l-md last:rounded-r-md ${
-                option.value === measure ? 'bg-foreground/10 font-medium' : 'hover:bg-foreground/5'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <MeasureToggle
+          label="Show per project"
+          options={MEASURES}
+          value={measure}
+          onChange={setMeasure}
+        />
       </div>
 
       {points.length === 0 ? (

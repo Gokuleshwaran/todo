@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { format, parseISO } from 'date-fns';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useSaveSettings, useSettings } from '@/hooks/useSettings';
 import { useStats } from '@/hooks/useStats';
@@ -19,14 +18,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
-import { CompletedChart } from './CompletedChart';
+import { DailyChart } from './DailyChart';
 import { DashboardSection } from './DashboardSection';
 import { GoalDialog } from './GoalDialog';
 import { NowStrip } from './NowStrip';
 import { PeriodTiles } from './PeriodTiles';
 import { ProjectChart } from './ProjectChart';
-
-const day = (date: string, pattern: string) => format(parseISO(date), pattern);
 
 /** The dashboard: how today is going, the selected period, and where the time went. */
 export function DashboardView() {
@@ -118,17 +115,7 @@ export function DashboardView() {
                 further back.
               </p>
             ) : (
-              <CompletedChart
-                title="Completed per day"
-                unit="Day"
-                points={data.per_day.map((item) => ({
-                  key: item.date,
-                  tick: day(item.date, 'd MMM'),
-                  label: day(item.date, 'EEEE d MMMM') + (item.date === today ? ' (today)' : ''),
-                  count: item.completed,
-                  current: item.date === today,
-                }))}
-              />
+              <DailyChart days={data.per_day} today={today} goal={goal} />
             )}
           </DashboardSection>
 
