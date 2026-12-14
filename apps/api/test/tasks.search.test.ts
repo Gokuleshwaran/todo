@@ -87,6 +87,10 @@ describe('GET /api/v1/tasks filters', () => {
       'Report expenses',
       'Write Report',
     ]);
+    // Everything that is not done.
+    const open = (await search('status=open')).titles;
+    expect(open).not.toContain('Old report');
+    expect(open).toEqual(expect.arrayContaining(['Buy milk', 'Report expenses', 'Write Report']));
   });
 
   it('filters by due-date range', async () => {

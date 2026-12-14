@@ -14,6 +14,7 @@ const fieldClass =
   'focus:border-foreground/60';
 
 const STATUS_OPTIONS = [
+  { value: 'open', label: 'Open (not done)' },
   { value: 'todo', label: 'To do' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'done', label: 'Done' },

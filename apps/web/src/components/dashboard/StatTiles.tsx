@@ -9,18 +9,19 @@ interface StatTilesProps {
   period: string;
 }
 
-/** The headline numbers of the dashboard. */
+/** The headline numbers of the dashboard. Open, overdue, today and the streak do not depend on the range. */
 export function StatTiles({ stats, period }: StatTilesProps) {
   const { summary } = stats;
   const rate = summary.completion_rate;
 
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatTile label="Completed today" value={String(summary.completed_today)} />
       <StatTile label="Completed" value={String(summary.completed_in_range)} detail={period} />
       <StatTile
         label="Current streak"
         value={pluralize(summary.streak_days, 'day')}
-        detail="in a row with a completed task"
+        detail={`longest in the last year: ${pluralize(summary.longest_streak, 'day')}`}
       />
       <StatTile
         label="Completion rate"
@@ -30,6 +31,19 @@ export function StatTiles({ stats, period }: StatTilesProps) {
             ? `no tasks due in ${period}`
             : `${rate.done} of ${pluralize(rate.total, 'task')} due in ${period}`
         }
+      />
+      <StatTile
+        label="Open tasks"
+        value={String(summary.open)}
+        detail="view all open tasks"
+        href="/search?status=open"
+      />
+      <StatTile
+        label="Overdue tasks"
+        value={String(summary.overdue)}
+        detail="view in Today"
+        href="/today"
+        tone={summary.overdue > 0 ? 'danger' : 'default'}
       />
       <StatTile
         label="Time tracked"

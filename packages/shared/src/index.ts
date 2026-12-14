@@ -32,6 +32,7 @@ export {
   taskListViewSchema,
   taskPrioritySchema,
   taskSchema,
+  taskStatusFilterSchema,
   taskStatusSchema,
   timeStringSchema,
   updateTaskSchema,
@@ -51,6 +52,7 @@ export type {
   TaskDetail,
   TaskListView,
   TaskStatus,
+  TaskStatusFilter,
   UpdateTaskData,
   UpdateTaskInput,
 } from './schemas/task';

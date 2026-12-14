@@ -1,4 +1,4 @@
-import type { TaskStatus } from '@todo/shared';
+import type { TaskStatusFilter } from '@todo/shared';
 
 /** The filters of the search page, as they are kept in the URL. */
 export interface SearchFilters {
@@ -6,7 +6,7 @@ export interface SearchFilters {
   project_id?: string;
   tag_id?: string;
   priority?: number;
-  status?: TaskStatus;
+  status?: TaskStatusFilter;
   from?: string;
   to?: string;
 }
@@ -17,7 +17,7 @@ interface ParamSource {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done'];
+const STATUSES: TaskStatusFilter[] = ['open', 'todo', 'in_progress', 'done'];
 
 /** Reads the filters from URL parameters, dropping anything malformed (a hand-edited link). */
 export function parseSearchFilters(params: ParamSource): SearchFilters {
@@ -35,7 +35,7 @@ export function parseSearchFilters(params: ParamSource): SearchFilters {
   const priority = Number(params.get('priority'));
   if ([1, 2, 3, 4].includes(priority)) filters.priority = priority;
 
-  const status = params.get('status') as TaskStatus | null;
+  const status = params.get('status') as TaskStatusFilter | null;
   if (status && STATUSES.includes(status)) filters.status = status;
 
   const from = params.get('from');
