@@ -161,3 +161,28 @@ export function heatmapWeeks(days: readonly HeatmapDay[]): (HeatmapDay | null)[]
   }
   return weeks;
 }
+
+export const WEEKDAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/** The position of the largest value, the first one on a tie; null when all are zero. */
+export function busiest(values: readonly number[]): number | null {
+  let top: number | null = null;
+  values.forEach((value, index) => {
+    if (value > 0 && (top === null || value > (values[top] ?? 0))) top = index;
+  });
+  return top;
+}
+
+/** An hour of the day (0–23) on a 12-hour clock, such as "9 am" or "12 pm". */
+export function hourLabel(hour: number): string {
+  const onClock = hour % 12 === 0 ? 12 : hour % 12;
+  return `${onClock} ${hour % 24 < 12 ? 'am' : 'pm'}`;
+}

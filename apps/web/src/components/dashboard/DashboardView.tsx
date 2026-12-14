@@ -23,6 +23,7 @@ import { DailyChart } from './DailyChart';
 import { DashboardSection } from './DashboardSection';
 import { GoalDialog } from './GoalDialog';
 import { NowStrip } from './NowStrip';
+import { PatternsCharts } from './PatternsCharts';
 import { PeriodTiles } from './PeriodTiles';
 import { ProjectChart } from './ProjectChart';
 
@@ -122,6 +123,7 @@ export function DashboardView() {
 
           <DashboardSection title="Habits" note="Your recent history, whatever range is selected">
             <ActivityHeatmap days={data.heatmap} today={today} />
+            <PatternsCharts patterns={data.patterns} />
           </DashboardSection>
 
           {!isQuietPeriod(data) && (

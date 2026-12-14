@@ -1,11 +1,13 @@
 import type { Stats } from '@todo/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  busiest,
   describeDelta,
   formatRate,
   goalProgress,
   heatLevel,
   heatmapWeeks,
+  hourLabel,
   isEmptyStats,
   isQuietPeriod,
   pluralize,
@@ -226,5 +228,22 @@ describe('heatmap', () => {
     }));
     expect(heatmapWeeks(days)).toHaveLength(19);
     expect(heatmapWeeks(days.slice(0, 7)).length).toBe(2);
+  });
+});
+
+describe('patterns', () => {
+  it('finds the busiest position, the first one on a tie, and none when all are zero', () => {
+    expect(busiest([0, 3, 7, 2])).toBe(2);
+    expect(busiest([4, 4, 1])).toBe(0);
+    expect(busiest([0, 0, 0])).toBeNull();
+    expect(busiest([])).toBeNull();
+  });
+
+  it('writes hours on a 12-hour clock', () => {
+    expect(hourLabel(0)).toBe('12 am');
+    expect(hourLabel(9)).toBe('9 am');
+    expect(hourLabel(12)).toBe('12 pm');
+    expect(hourLabel(18)).toBe('6 pm');
+    expect(hourLabel(23)).toBe('11 pm');
   });
 });
