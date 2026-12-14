@@ -195,7 +195,7 @@ export function CalendarView() {
       </div>
 
       {tasks.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
           <span>Could not load the tasks for this period.</span>
           <button type="button" onClick={() => void tasks.refetch()} className="underline">
             Try again

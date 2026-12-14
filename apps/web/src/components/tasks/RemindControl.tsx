@@ -78,7 +78,7 @@ export function RemindControl({ value, onChange, dueDate, dueTime }: RemindContr
       </div>
 
       {value && permission === 'denied' && (
-        <p className="text-xs text-red-600">
+        <p className="text-xs text-danger">
           Notifications are blocked for this site, so the reminder will show inside the app instead.
           To get browser notifications, allow them for this site in your browser’s site settings
           (the icon next to the address), then reload the page.

@@ -95,7 +95,7 @@ export function QuickAddDialog({ onClose, defaultDueDate = '', list }: QuickAddD
             className={fieldClass}
           />
           {error && (
-            <p id="quick-add-error" role="alert" className="text-sm text-red-600">
+            <p id="quick-add-error" role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

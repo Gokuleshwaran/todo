@@ -101,7 +101,7 @@ export function SignupForm() {
           className={inputClass}
         />
         {fieldErrors.email && (
-          <p id="email-error" className="text-sm text-red-600">
+          <p id="email-error" className="text-sm text-danger">
             {fieldErrors.email}
           </p>
         )}
@@ -123,7 +123,7 @@ export function SignupForm() {
           className={inputClass}
         />
         {fieldErrors.password ? (
-          <p id="password-error" className="text-sm text-red-600">
+          <p id="password-error" className="text-sm text-danger">
             {fieldErrors.password}
           </p>
         ) : (
@@ -148,7 +148,7 @@ export function SignupForm() {
           className={inputClass}
         />
         {fieldErrors.confirm_password && (
-          <p id="confirm-password-error" className="text-sm text-red-600">
+          <p id="confirm-password-error" className="text-sm text-danger">
             {fieldErrors.confirm_password}
           </p>
         )}
@@ -157,7 +157,7 @@ export function SignupForm() {
       {formError && (
         <p
           role="alert"
-          className="rounded-md border border-red-500/40 px-3 py-2 text-sm text-red-600"
+          className="rounded-md border border-red-500/40 px-3 py-2 text-sm text-danger"
         >
           {formError}
         </p>

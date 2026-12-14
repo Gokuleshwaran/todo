@@ -76,7 +76,7 @@ export function TimeEntriesSection({ task }: { task: Pick<Task, 'id' | 'tracked_
             </button>
             <button
               type="button"
-              className={`${smallButtonClass} text-red-600`}
+              className={`${smallButtonClass} text-danger`}
               aria-label={`Delete the entry of ${dayHeading(entry.entry_date)}`}
               onClick={() => remove.mutate(entry.id, { onError: failed('delete') })}
             >
@@ -103,7 +103,7 @@ export function TimeEntriesSection({ task }: { task: Pick<Task, 'id' | 'tracked_
         </p>
       )}
       {entries.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Could not load the time entries.{' '}
           <button type="button" className="underline" onClick={() => void entries.refetch()}>
             Try again

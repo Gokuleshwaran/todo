@@ -67,7 +67,7 @@ export function ReviewNote({ date, initialNote }: ReviewNoteProps) {
         </h2>
         <span
           role="status"
-          className={'text-xs ' + (state === 'error' ? 'text-red-600' : 'opacity-70')}
+          className={'text-xs ' + (state === 'error' ? 'text-danger' : 'opacity-70')}
         >
           {STATE_TEXT[state]}
           {state === 'error' && (

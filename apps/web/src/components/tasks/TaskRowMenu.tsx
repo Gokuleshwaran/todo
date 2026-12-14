@@ -55,7 +55,7 @@ export function TaskRowMenu({
             {myDay.planned ? 'Remove from My Day' : 'Add to My Day'}
           </button>
         )}
-        <button type="button" className={`${itemClass} text-red-600`} onClick={() => run(onDelete)}>
+        <button type="button" className={`${itemClass} text-danger`} onClick={() => run(onDelete)}>
           Delete
         </button>
       </div>

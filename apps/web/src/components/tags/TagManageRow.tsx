@@ -107,7 +107,7 @@ export function TagManageRow({ tag }: { tag: Tag }) {
           type="button"
           onClick={() => setConfirming(true)}
           aria-label={`Delete tag "${tag.name}"`}
-          className="rounded-md border border-red-500/50 px-2 py-1 text-sm text-red-600"
+          className="rounded-md border border-red-500/50 px-2 py-1 text-sm text-danger"
         >
           Delete
         </button>

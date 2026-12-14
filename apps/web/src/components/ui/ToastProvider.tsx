@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={
               'pointer-events-auto flex items-center gap-3 rounded-md border px-4 py-2 text-sm shadow-lg ' +
               (toast.tone === 'error'
-                ? 'border-red-500/50 bg-background text-red-600'
+                ? 'border-red-500/50 bg-background text-danger'
                 : 'border-foreground/20 bg-background')
             }
           >

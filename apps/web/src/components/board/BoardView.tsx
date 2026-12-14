@@ -187,7 +187,7 @@ export function BoardView() {
       )}
 
       {tasks.isError && (
-        <div role="alert" className="flex items-center gap-3 py-4 text-sm text-red-600">
+        <div role="alert" className="flex items-center gap-3 py-4 text-sm text-danger">
           <span>Could not load the board.</span>
           <button type="button" onClick={() => void tasks.refetch()} className="underline">
             Try again

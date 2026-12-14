@@ -28,7 +28,7 @@ export function DueChip({ dueDate, dueTime, today, done = false }: DueChipProps)
       title={overdue ? `Was due ${format(parseISO(dueDate), 'd MMM yyyy')}` : undefined}
       className={
         'shrink-0 rounded-full border px-2 py-0.5 text-xs ' +
-        (overdue ? 'border-red-500/50 font-medium text-red-600' : 'border-foreground/20 opacity-80')
+        (overdue ? 'border-red-500/50 font-medium text-danger' : 'border-foreground/20 opacity-80')
       }
     >
       {overdue && <span className="sr-only">Overdue: </span>}

@@ -91,7 +91,7 @@ export function AddTaskInput({
         </button>
       </div>
       {error && (
-        <p id={errorId} className="text-sm text-red-600">
+        <p id={errorId} className="text-sm text-danger">
           {error}
         </p>
       )}

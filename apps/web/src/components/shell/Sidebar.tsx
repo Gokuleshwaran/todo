@@ -4,6 +4,7 @@ import { ManageTagsButton } from '@/components/tags/ManageTagsButton';
 import { FocusSettingsButton } from '@/components/timer/FocusSettingsButton';
 import { NavLink } from './NavLink';
 import { NAV_ITEMS } from './navItems';
+import { ThemeToggle } from './ThemeToggle';
 
 function NavFallback() {
   return (
@@ -39,6 +40,7 @@ export function Sidebar() {
       <div className="flex flex-col gap-0.5">
         <ManageTagsButton />
         <FocusSettingsButton />
+        <ThemeToggle />
       </div>
     </aside>
   );

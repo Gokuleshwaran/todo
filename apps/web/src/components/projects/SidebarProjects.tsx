@@ -39,7 +39,7 @@ export function SidebarProjects() {
         </p>
       )}
       {projects.isError && (
-        <p role="alert" className="px-3 text-sm text-red-600">
+        <p role="alert" className="px-3 text-sm text-danger">
           Could not load projects.{' '}
           <button type="button" className="underline" onClick={() => void projects.refetch()}>
             Try again

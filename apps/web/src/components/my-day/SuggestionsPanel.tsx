@@ -51,7 +51,7 @@ export function SuggestionsPanel({ suggestions, today }: SuggestionsPanelProps) 
               <span
                 className={
                   'shrink-0 text-xs ' +
-                  (suggestion.reason === 'overdue' ? 'text-red-600' : 'opacity-70')
+                  (suggestion.reason === 'overdue' ? 'text-danger' : 'opacity-70')
                 }
               >
                 {suggestionLabel(suggestion, today)}

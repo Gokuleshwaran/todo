@@ -93,7 +93,7 @@ export function SubtaskItem({
       </button>
       <button
         type="button"
-        className={`${iconButton} text-red-600`}
+        className={`${iconButton} text-danger`}
         onClick={onDelete}
         aria-label={`Delete subtask "${subtask.title}"`}
       >

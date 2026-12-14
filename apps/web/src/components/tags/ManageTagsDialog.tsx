@@ -80,7 +80,7 @@ export function ManageTagsDialog({ onClose }: { onClose: () => void }) {
             </button>
           </div>
           {error && (
-            <p id="manage-tags-error" role="alert" className="text-sm text-red-600">
+            <p id="manage-tags-error" role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
@@ -92,7 +92,7 @@ export function ManageTagsDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {tags.isError && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             Could not load tags.{' '}
             <button type="button" className="underline" onClick={() => void tags.refetch()}>
               Try again

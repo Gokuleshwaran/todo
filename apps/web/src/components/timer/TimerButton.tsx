@@ -48,7 +48,7 @@ export function TimerButton({ task, withLabel = false }: TimerButtonProps) {
         (withLabel
           ? 'border border-foreground/20 px-3 py-1.5 text-sm '
           : 'h-6 w-6 justify-center ') +
-        (active ? 'text-red-600' : '')
+        (active ? 'text-danger' : '')
       }
     >
       <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 fill-current">

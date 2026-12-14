@@ -1,29 +1,49 @@
 @import 'tailwindcss';
 
+/*
+ * Light is the default. Dark applies when the user picked it (data-theme on
+ * <html>, set by ThemeToggle) or, with no choice stored, when the system asks
+ * for it. The dark values are therefore listed twice; keep them the same.
+ */
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
+  --danger: #dc2626;
   /* Charts: one series colour, with quiet axes and grid. */
   --chart-1: #257de0;
   --chart-axis: #666666;
   --chart-grid: rgb(23 23 23 / 0.1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --danger: #f87171;
+  --chart-1: #338ced;
+  --chart-axis: #9c9c9c;
+  --chart-grid: rgb(237 237 237 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: dark;
     --background: #0a0a0a;
     --foreground: #ededed;
+    --danger: #f87171;
     --chart-1: #338ced;
     --chart-axis: #9c9c9c;
     --chart-grid: rgb(237 237 237 / 0.12);
   }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {

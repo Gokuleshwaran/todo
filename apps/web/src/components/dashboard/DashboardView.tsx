@@ -52,7 +52,7 @@ export function DashboardView() {
       )}
 
       {stats.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
           <span>Could not load your stats.</span>
           <button type="button" onClick={() => void stats.refetch()} className="underline">
             Try again

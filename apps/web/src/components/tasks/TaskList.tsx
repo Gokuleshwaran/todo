@@ -108,7 +108,7 @@ export function TaskList({
 
   if (isError) {
     return (
-      <div role="alert" className="flex items-center gap-3 py-4 text-sm text-red-600">
+      <div role="alert" className="flex items-center gap-3 py-4 text-sm text-danger">
         <span>Could not load your tasks.</span>
         <button type="button" onClick={onRetry} className="underline">
           Try again

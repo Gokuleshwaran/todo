@@ -81,7 +81,7 @@ export function ReviewView() {
       )}
 
       {review.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
           <span>Could not load the review for this day.</span>
           <button type="button" onClick={() => void review.refetch()} className="underline">
             Try again

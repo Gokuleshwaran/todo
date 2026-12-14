@@ -38,7 +38,7 @@ export function TaskChip({
       {time && <span className="shrink-0 tabular-nums opacity-70">{time}</span>}
       <span
         className={
-          'truncate ' + (done ? 'line-through' : '') + (overdue ? 'font-medium text-red-600' : '')
+          'truncate ' + (done ? 'line-through' : '') + (overdue ? 'font-medium text-danger' : '')
         }
       >
         {task.title}

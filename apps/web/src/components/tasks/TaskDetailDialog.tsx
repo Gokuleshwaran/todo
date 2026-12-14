@@ -262,7 +262,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
         <TagPicker value={tagIds} onChange={setTagIds} />
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -274,7 +274,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
               onDelete();
               close();
             }}
-            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-red-600"
+            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-danger"
           >
             Delete
           </button>
