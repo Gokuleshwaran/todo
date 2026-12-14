@@ -1,4 +1,5 @@
 import type { Stats } from '@todo/shared';
+import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { shiftDays } from './calendar';
 
 export const STATS_RANGES = ['7d', '30d', 'month'] as const;
@@ -86,4 +87,45 @@ export function goalProgress(done: number, goal: number | null): GoalProgress {
     met: done >= goal,
     remaining: Math.max(0, goal - done),
   };
+}
+
+/** Days from `from` to `to`, both included. */
+export function rangeLength(from: string, to: string): number {
+  return differenceInCalendarDays(parseISO(to), parseISO(from)) + 1;
+}
+
+/** What a period is compared with, such as "previous 7 days". */
+export function previousPeriodLabel(from: string, to: string): string {
+  const days = rangeLength(from, to);
+  return days === 1 ? 'previous day' : `previous ${days} days`;
+}
+
+export interface Delta {
+  direction: 'up' | 'down' | 'same';
+  /** The signed change, such as "+4", or "No change". */
+  text: string;
+}
+
+/** The change from `previous` to `current`; `format` writes the size of the change. */
+export function describeDelta(
+  current: number,
+  previous: number,
+  format: (size: number) => string = String,
+): Delta {
+  const change = current - previous;
+  if (change === 0) return { direction: 'same', text: 'No change' };
+  return {
+    direction: change > 0 ? 'up' : 'down',
+    text: `${change > 0 ? '+' : '−'}${format(Math.abs(change))}`,
+  };
+}
+
+/** The change of a 0–1 rate in percentage points; null when either period has no rate. */
+export function rateDelta(current: number | null, previous: number | null): Delta | null {
+  if (current === null || previous === null) return null;
+  return describeDelta(
+    Math.round(current * 100),
+    Math.round(previous * 100),
+    (size) => `${size} ${size === 1 ? 'pt' : 'pts'}`,
+  );
 }

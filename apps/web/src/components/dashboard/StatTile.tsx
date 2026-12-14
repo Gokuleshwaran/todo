@@ -6,6 +6,8 @@ interface StatTileProps {
   value: string;
   /** A short line under the number. */
   detail?: ReactNode;
+  /** A second line, such as the change against the previous period. */
+  footer?: ReactNode;
   /** Makes the tile a link to the tasks behind the number. */
   href?: string;
   /** Marks a number that needs attention, such as overdue tasks. */
@@ -15,7 +17,7 @@ interface StatTileProps {
 const frameClass = 'flex h-full flex-col gap-1 rounded-lg border border-foreground/10 p-3 sm:p-4';
 
 /** One headline number of the dashboard. As a link it carries an arrow and reacts to hover. */
-export function StatTile({ label, value, detail, href, tone = 'default' }: StatTileProps) {
+export function StatTile({ label, value, detail, footer, href, tone = 'default' }: StatTileProps) {
   const body = (
     <>
       <dt className="flex items-start justify-between gap-2 text-xs font-medium">
@@ -38,6 +40,7 @@ export function StatTile({ label, value, detail, href, tone = 'default' }: StatT
         {value}
       </dd>
       {detail && <dd className="text-xs opacity-70">{detail}</dd>}
+      {footer && <dd className="mt-auto pt-2 text-xs opacity-80">{footer}</dd>}
     </>
   );
 

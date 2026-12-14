@@ -1,13 +1,17 @@
 import type { Stats } from '@todo/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  describeDelta,
   formatRate,
   goalProgress,
   isEmptyStats,
   isQuietPeriod,
   pluralize,
+  previousPeriodLabel,
   projectRows,
   rangeDates,
+  rangeLength,
+  rateDelta,
 } from '../src/lib/stats';
 
 const empty: Stats = {
@@ -143,5 +147,29 @@ describe('goalProgress', () => {
     expect(goalProgress(3, 5)).toEqual({ ratio: 0.6, met: false, remaining: 2 });
     expect(goalProgress(5, 5)).toEqual({ ratio: 1, met: true, remaining: 0 });
     expect(goalProgress(8, 5)).toEqual({ ratio: 1, met: true, remaining: 0 });
+  });
+});
+
+describe('comparison with the previous period', () => {
+  it('counts both ends of a range and names the period before it', () => {
+    expect(rangeLength('2026-12-08', '2026-12-14')).toBe(7);
+    expect(rangeLength('2026-12-14', '2026-12-14')).toBe(1);
+    expect(previousPeriodLabel('2026-12-01', '2026-12-07')).toBe('previous 7 days');
+    expect(previousPeriodLabel('2026-12-13', '2026-12-13')).toBe('previous day');
+  });
+
+  it('gives a signed change with its direction', () => {
+    expect(describeDelta(12, 8)).toEqual({ direction: 'up', text: '+4' });
+    expect(describeDelta(3, 8)).toEqual({ direction: 'down', text: '−5' });
+    expect(describeDelta(0, 0)).toEqual({ direction: 'same', text: 'No change' });
+    expect(describeDelta(90, 10, (size) => `${size}m`)).toEqual({ direction: 'up', text: '+80m' });
+  });
+
+  it('compares rates in percentage points, and only when both periods have one', () => {
+    expect(rateDelta(0.75, 0.5)).toEqual({ direction: 'up', text: '+25 pts' });
+    expect(rateDelta(0.5, 0.51)).toEqual({ direction: 'down', text: '−1 pt' });
+    expect(rateDelta(0.5, 0.5)).toEqual({ direction: 'same', text: 'No change' });
+    expect(rateDelta(null, 0.5)).toBeNull();
+    expect(rateDelta(0.5, null)).toBeNull();
   });
 });
