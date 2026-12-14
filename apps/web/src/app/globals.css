@@ -3,6 +3,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Charts: one series colour, with quiet axes and grid. */
+  --chart-1: #257de0;
+  --chart-axis: #666666;
+  --chart-grid: rgb(23 23 23 / 0.1);
 }
 
 @theme inline {
@@ -16,6 +20,9 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --chart-1: #338ced;
+    --chart-axis: #9c9c9c;
+    --chart-grid: rgb(237 237 237 / 0.12);
   }
 }
 
