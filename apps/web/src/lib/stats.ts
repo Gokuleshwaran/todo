@@ -1,25 +1,43 @@
-import type { Stats } from '@todo/shared';
-import { differenceInCalendarDays, getDay, parseISO } from 'date-fns';
+import { STATS_MAX_RANGE_DAYS, type Stats } from '@todo/shared';
+import { differenceInCalendarDays, format, getDay, isValid, parseISO } from 'date-fns';
 import { shiftDays } from './calendar';
 
 export const STATS_RANGES = ['7d', '30d', 'month'] as const;
 export type StatsRange = (typeof STATS_RANGES)[number];
 
-export const STATS_RANGE_LABELS: Record<StatsRange, string> = {
+/** A preset, or "custom" for dates picked by hand. */
+export type RangeChoice = StatsRange | 'custom';
+
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+export const STATS_RANGE_LABELS: Record<RangeChoice, string> = {
   '7d': 'Last 7 days',
   '30d': 'Last 30 days',
   month: 'This month',
+  custom: 'Custom range',
+};
+
+/** The same choices on a button, short enough for a phone. */
+export const STATS_RANGE_SHORT_LABELS: Record<RangeChoice, string> = {
+  '7d': '7 days',
+  '30d': '30 days',
+  month: 'Month',
+  custom: 'Custom',
 };
 
 /** The same ranges inside a sentence, such as "No time tracked in the last 7 days". */
-export const STATS_RANGE_PHRASES: Record<StatsRange, string> = {
+export const STATS_RANGE_PHRASES: Record<RangeChoice, string> = {
   '7d': 'the last 7 days',
   '30d': 'the last 30 days',
   month: 'this month',
+  custom: 'the selected period',
 };
 
 /** First and last day of a range that ends on `today` (`YYYY-MM-DD`). */
-export function rangeDates(range: StatsRange, today: string): { from: string; to: string } {
+export function rangeDates(range: StatsRange, today: string): DateRange {
   if (range === 'month') return { from: `${today.slice(0, 8)}01`, to: today };
   return { from: shiftDays(today, range === '7d' ? -6 : -29), to: today };
 }
@@ -185,4 +203,36 @@ export function busiest(values: readonly number[]): number | null {
 export function hourLabel(hour: number): string {
   const onClock = hour % 12 === 0 ? 12 : hour % 12;
   return `${onClock} ${hour % 24 < 12 ? 'am' : 'pm'}`;
+}
+
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
+
+/** What is wrong with a hand-picked range, or null when it can be shown. */
+export function rangeError(from: string, to: string, today: string): string | null {
+  if (!isDate(from) || !isDate(to)) return 'Pick both dates.';
+  if (from > to) return 'The range must start on or before its last day.';
+  if (to > today) return 'The range cannot end in the future.';
+  if (rangeLength(from, to) > STATS_MAX_RANGE_DAYS) {
+    return `The range can be at most ${STATS_MAX_RANGE_DAYS} days.`;
+  }
+  return null;
+}
+
+/**
+ * The range moved back (-1) or forward (1) by its own length. Moving forward
+ * stops at `today`, keeping the length.
+ */
+export function shiftRange(range: DateRange, direction: -1 | 1, today: string): DateRange {
+  const days = rangeLength(range.from, range.to);
+  const to = shiftDays(range.to, direction * days);
+  if (to > today) return { from: shiftDays(today, -(days - 1)), to: today };
+  return { from: shiftDays(range.from, direction * days), to };
+}
+
+/** A range in words, such as "1 Dec to 14 Dec 2026". */
+export function describeRange(from: string, to: string): string {
+  const end = format(parseISO(to), 'd MMM yyyy');
+  if (from === to) return end;
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  return `${format(parseISO(from), sameYear ? 'd MMM' : 'd MMM yyyy')} to ${end}`;
 }

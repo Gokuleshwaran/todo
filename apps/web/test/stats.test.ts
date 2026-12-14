@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   busiest,
   describeDelta,
+  describeRange,
   formatRate,
   goalProgress,
   heatLevel,
@@ -14,8 +15,10 @@ import {
   previousPeriodLabel,
   projectRows,
   rangeDates,
+  rangeError,
   rangeLength,
   rateDelta,
+  shiftRange,
 } from '../src/lib/stats';
 
 const empty: Stats = {
@@ -245,5 +248,50 @@ describe('patterns', () => {
     expect(hourLabel(12)).toBe('12 pm');
     expect(hourLabel(18)).toBe('6 pm');
     expect(hourLabel(23)).toBe('11 pm');
+  });
+});
+
+describe('custom range', () => {
+  const TODAY = '2026-12-14';
+
+  it('accepts a range that ends today or earlier and is at most 366 days', () => {
+    expect(rangeError('2026-12-01', TODAY, TODAY)).toBeNull();
+    expect(rangeError(TODAY, TODAY, TODAY)).toBeNull();
+    expect(rangeError('2025-12-14', TODAY, TODAY)).toBeNull();
+  });
+
+  it('says what is wrong with a range that cannot be shown', () => {
+    expect(rangeError('', TODAY, TODAY)).toBe('Pick both dates.');
+    expect(rangeError('2026-02-30', TODAY, TODAY)).toBe('Pick both dates.');
+    expect(rangeError('2026-12-10', '2026-12-09', TODAY)).toBe(
+      'The range must start on or before its last day.',
+    );
+    expect(rangeError('2026-12-10', '2026-12-15', TODAY)).toBe(
+      'The range cannot end in the future.',
+    );
+    expect(rangeError('2025-12-13', TODAY, TODAY)).toBe('The range can be at most 366 days.');
+  });
+
+  it('steps back and forward by the length of the range', () => {
+    const week = { from: '2026-12-01', to: '2026-12-07' };
+    expect(shiftRange(week, -1, TODAY)).toEqual({ from: '2026-11-24', to: '2026-11-30' });
+    expect(shiftRange(week, 1, TODAY)).toEqual({ from: '2026-12-08', to: '2026-12-14' });
+    expect(shiftRange({ from: TODAY, to: TODAY }, -1, TODAY)).toEqual({
+      from: '2026-12-13',
+      to: '2026-12-13',
+    });
+  });
+
+  it('does not step past today, and keeps the length when it would', () => {
+    expect(shiftRange({ from: '2026-12-05', to: '2026-12-11' }, 1, TODAY)).toEqual({
+      from: '2026-12-08',
+      to: '2026-12-14',
+    });
+  });
+
+  it('writes a range in words', () => {
+    expect(describeRange('2026-12-01', '2026-12-14')).toBe('1 Dec to 14 Dec 2026');
+    expect(describeRange('2026-12-14', '2026-12-14')).toBe('14 Dec 2026');
+    expect(describeRange('2026-12-20', '2027-01-05')).toBe('20 Dec 2026 to 5 Jan 2027');
   });
 });

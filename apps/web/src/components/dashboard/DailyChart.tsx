@@ -35,6 +35,9 @@ const AXIS_TICK = { fill: 'var(--chart-axis)', fontSize: 11 };
 const MINUTE = 60;
 /** The least room a day's bar gets; longer ranges scroll sideways on narrow screens. */
 const MIN_DAY_WIDTH = 22;
+/** From this many days on the bars get thinner, so a year does not scroll for ever. */
+const DENSE_FROM_DAYS = 63;
+const DENSE_DAY_WIDTH = 8;
 
 const day = (date: string, pattern: string) => format(parseISO(date), pattern);
 
@@ -85,7 +88,10 @@ export function DailyChart({ days, today, goal }: DailyChartProps) {
         <div
           aria-hidden="true"
           className="h-56 w-full"
-          style={{ minWidth: points.length * MIN_DAY_WIDTH }}
+          style={{
+            minWidth:
+              points.length * (points.length >= DENSE_FROM_DAYS ? DENSE_DAY_WIDTH : MIN_DAY_WIDTH),
+          }}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={points} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>

@@ -6,13 +6,13 @@ import { useSaveSettings, useSettings } from '@/hooks/useSettings';
 import { useStats } from '@/hooks/useStats';
 import { errorMessage } from '@/lib/api';
 import {
+  describeRange,
   isEmptyStats,
   isQuietPeriod,
   rangeDates,
-  STATS_RANGE_LABELS,
   STATS_RANGE_PHRASES,
-  STATS_RANGES,
-  type StatsRange,
+  type DateRange,
+  type RangeChoice,
 } from '@/lib/stats';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -26,15 +26,18 @@ import { NowStrip } from './NowStrip';
 import { PatternsCharts } from './PatternsCharts';
 import { PeriodTiles } from './PeriodTiles';
 import { ProjectChart } from './ProjectChart';
+import { RangePicker } from './RangePicker';
 
 /** The dashboard: how today is going, the selected period, and where the time went. */
 export function DashboardView() {
   const today = useLocalToday();
-  const [range, setRange] = useState<StatsRange>('7d');
-  const dates = today ? rangeDates(range, today) : null;
+  const [choice, setChoice] = useState<RangeChoice>('7d');
+  const [custom, setCustom] = useState<DateRange | null>(null);
+  const dates = choice === 'custom' ? custom : today ? rangeDates(choice, today) : null;
   const stats = useStats(dates?.from ?? null, dates?.to ?? null, today);
   const data = stats.data;
-  const period = STATS_RANGE_PHRASES[range];
+  const period = STATS_RANGE_PHRASES[choice];
+  const covers = dates ? describeRange(dates.from, dates.to) : undefined;
   const settings = useSettings();
   const saveSettings = useSaveSettings();
   const toast = useToast();
@@ -52,27 +55,18 @@ export function DashboardView() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <div
-          role="group"
-          aria-label="Range"
-          className="flex rounded-md border border-foreground/20"
-        >
-          {STATS_RANGES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === range}
-              onClick={() => setRange(option)}
-              className={`px-3 py-1.5 text-sm first:rounded-l-md last:rounded-r-md ${
-                option === range ? 'bg-foreground/10 font-medium' : 'hover:bg-foreground/5'
-              }`}
-            >
-              {STATS_RANGE_LABELS[option]}
-            </button>
-          ))}
-        </div>
+        <RangePicker
+          choice={choice}
+          range={dates}
+          today={today}
+          onPreset={setChoice}
+          onCustom={(range) => {
+            setCustom(range);
+            setChoice('custom');
+          }}
+        />
       </div>
 
       {(!today || stats.isPending) && (
@@ -109,7 +103,7 @@ export function DashboardView() {
             />
           </DashboardSection>
 
-          <DashboardSection title="In this period" note={STATS_RANGE_LABELS[range]}>
+          <DashboardSection title="In this period" note={covers}>
             <PeriodTiles stats={data} />
             {isQuietPeriod(data) ? (
               <p className="rounded-lg border border-dashed border-foreground/20 p-4 text-sm opacity-80">
@@ -127,7 +121,7 @@ export function DashboardView() {
           </DashboardSection>
 
           {!isQuietPeriod(data) && (
-            <DashboardSection title="Where the time went" note={STATS_RANGE_LABELS[range]}>
+            <DashboardSection title="Where the time went" note={covers}>
               <ProjectChart stats={data} period={period} />
             </DashboardSection>
           )}

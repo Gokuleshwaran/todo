@@ -21,6 +21,12 @@ const MEASURES: { value: ProjectMeasure; label: string }[] = [
 const ROW_HEIGHT = 36;
 const AXIS_TICK = { fill: 'var(--chart-axis)', fontSize: 11 };
 const NAME_TICK = { fill: 'var(--foreground)', fontSize: 12 };
+/** Room for project names beside the bars: as wide as the longest name needs, within limits. */
+const NAME_CHAR_WIDTH = 7;
+const NAME_MIN_WIDTH = 72;
+const NAME_MAX_CHARS = 22;
+const shortName = (name: string) =>
+  name.length > NAME_MAX_CHARS ? `${name.slice(0, NAME_MAX_CHARS - 1)}…` : name;
 
 /** Where the time goes: tracked time or completed tasks per project, largest first, with a table. */
 export function ProjectChart({ stats, period }: ProjectChartProps) {
@@ -34,6 +40,11 @@ export function ProjectChart({ stats, period }: ProjectChartProps) {
         ? `${formatDuration(row.tracked_seconds)} tracked`
         : `${pluralize(row.completed, 'task')} completed`,
   }));
+
+  const nameWidth = Math.max(
+    NAME_MIN_WIDTH,
+    ...points.map((point) => shortName(point.name).length * NAME_CHAR_WIDTH + 12),
+  );
 
   return (
     <section aria-labelledby="dashboard-project-heading" className="flex min-w-0 flex-col gap-3">
@@ -82,7 +93,8 @@ export function ProjectChart({ stats, period }: ProjectChartProps) {
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={112}
+                  width={nameWidth}
+                  tickFormatter={shortName}
                   tick={NAME_TICK}
                   tickLine={false}
                   axisLine={{ stroke: 'var(--chart-grid)' }}
