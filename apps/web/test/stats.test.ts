@@ -4,6 +4,8 @@ import {
   describeDelta,
   formatRate,
   goalProgress,
+  heatLevel,
+  heatmapWeeks,
   isEmptyStats,
   isQuietPeriod,
   pluralize,
@@ -171,5 +173,58 @@ describe('comparison with the previous period', () => {
     expect(rateDelta(0.5, 0.5)).toEqual({ direction: 'same', text: 'No change' });
     expect(rateDelta(null, 0.5)).toBeNull();
     expect(rateDelta(0.5, null)).toBeNull();
+  });
+});
+
+describe('heatmap', () => {
+  it('gives nothing level 0 and the busiest day the top level', () => {
+    expect(heatLevel(0, 8)).toBe(0);
+    expect(heatLevel(0, 0)).toBe(0);
+    expect(heatLevel(1, 8)).toBe(1);
+    expect(heatLevel(2, 8)).toBe(1);
+    expect(heatLevel(3, 8)).toBe(2);
+    expect(heatLevel(6, 8)).toBe(3);
+    expect(heatLevel(8, 8)).toBe(4);
+    // A single task on the best day is still the busiest day.
+    expect(heatLevel(1, 1)).toBe(4);
+  });
+
+  it('lays the days out in weeks from Monday, padding a week that starts or ends midway', () => {
+    // Wednesday 9 Dec to Monday 14 Dec 2026.
+    const days = ['09', '10', '11', '12', '13', '14'].map((d, index) => ({
+      date: `2026-12-${d}`,
+      completed: index,
+    }));
+
+    const weeks = heatmapWeeks(days);
+
+    expect(weeks).toHaveLength(2);
+    expect(weeks[0]!.map((cell) => cell?.date.slice(8) ?? null)).toEqual([
+      null,
+      null,
+      '09',
+      '10',
+      '11',
+      '12',
+      '13',
+    ]);
+    expect(weeks[1]!.map((cell) => cell?.date.slice(8) ?? null)).toEqual([
+      '14',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('fits 126 days in 18 or 19 columns', () => {
+    const days = Array.from({ length: 126 }, (_, index) => ({
+      date: new Date(Date.UTC(2026, 7, 11 + index)).toISOString().slice(0, 10),
+      completed: 0,
+    }));
+    expect(heatmapWeeks(days)).toHaveLength(19);
+    expect(heatmapWeeks(days.slice(0, 7)).length).toBe(2);
   });
 });

@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
+import { ActivityHeatmap } from './ActivityHeatmap';
 import { DailyChart } from './DailyChart';
 import { DashboardSection } from './DashboardSection';
 import { GoalDialog } from './GoalDialog';
@@ -117,6 +118,10 @@ export function DashboardView() {
             ) : (
               <DailyChart days={data.per_day} today={today} goal={goal} />
             )}
+          </DashboardSection>
+
+          <DashboardSection title="Habits" note="Your recent history, whatever range is selected">
+            <ActivityHeatmap days={data.heatmap} today={today} />
           </DashboardSection>
 
           {!isQuietPeriod(data) && (

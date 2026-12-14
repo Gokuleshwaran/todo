@@ -1,5 +1,5 @@
 import type { Stats } from '@todo/shared';
-import { differenceInCalendarDays, parseISO } from 'date-fns';
+import { differenceInCalendarDays, getDay, parseISO } from 'date-fns';
 import { shiftDays } from './calendar';
 
 export const STATS_RANGES = ['7d', '30d', 'month'] as const;
@@ -128,4 +128,36 @@ export function rateDelta(current: number | null, previous: number | null): Delt
     Math.round(previous * 100),
     (size) => `${size} ${size === 1 ? 'pt' : 'pts'}`,
   );
+}
+
+/** Colour steps of the heatmap above "nothing". */
+export const HEAT_LEVELS = 4;
+
+/** Which colour step a day gets: 0 for nothing, up to `HEAT_LEVELS` for the busiest day. */
+export function heatLevel(count: number, max: number): number {
+  if (count <= 0 || max <= 0) return 0;
+  return Math.min(HEAT_LEVELS, Math.ceil((count / max) * HEAT_LEVELS));
+}
+
+type HeatmapDay = Stats['heatmap'][number];
+
+/** Monday is 0, Sunday is 6. */
+export function weekdayIndex(date: string): number {
+  return (getDay(parseISO(date)) + 6) % 7;
+}
+
+/**
+ * The heatmap's days as columns of one week each, Monday at the top. The first
+ * and last column are padded with null where the series starts or ends mid-week.
+ */
+export function heatmapWeeks(days: readonly HeatmapDay[]): (HeatmapDay | null)[][] {
+  const weeks: (HeatmapDay | null)[][] = [];
+  for (const item of days) {
+    const row = weekdayIndex(item.date);
+    if (weeks.length === 0 || row === 0) {
+      weeks.push(Array.from({ length: 7 }, () => null));
+    }
+    weeks[weeks.length - 1]![row] = item;
+  }
+  return weeks;
 }

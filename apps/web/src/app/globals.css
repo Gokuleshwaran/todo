@@ -18,6 +18,12 @@
   --chart-1-strong: #0f4c9a;
   --chart-axis: #666666;
   --chart-grid: rgb(23 23 23 / 0.1);
+  /* Heatmap: one hue, more is darker in light and brighter in dark. */
+  --heat-0: rgb(23 23 23 / 0.08);
+  --heat-1: #a8caf2;
+  --heat-2: #6fa8ea;
+  --heat-3: #257de0;
+  --heat-4: #0f4c9a;
 }
 
 :root[data-theme='dark'] {
@@ -32,6 +38,11 @@
   --chart-1-strong: #9cc8fb;
   --chart-axis: #9c9c9c;
   --chart-grid: rgb(237 237 237 / 0.12);
+  --heat-0: rgb(237 237 237 / 0.1);
+  --heat-1: #17406f;
+  --heat-2: #2163ad;
+  --heat-3: #338ced;
+  --heat-4: #9cc8fb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +58,11 @@
     --chart-1-strong: #9cc8fb;
     --chart-axis: #9c9c9c;
     --chart-grid: rgb(237 237 237 / 0.12);
+    --heat-0: rgb(237 237 237 / 0.1);
+    --heat-1: #17406f;
+    --heat-2: #2163ad;
+    --heat-3: #338ced;
+    --heat-4: #9cc8fb;
   }
 }
 
