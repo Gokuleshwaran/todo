@@ -10,9 +10,12 @@
   --background: #ffffff;
   --foreground: #171717;
   --danger: #dc2626;
-  /* Charts: one series colour, with quiet axes and grid. */
+  --priority-2: #c2410c;
+  --priority-3: #2563eb;
+  --sun: #b45309;
+  /* Charts: one series colour, a stronger step for today, and quiet axes and grid. */
   --chart-1: #257de0;
-  --chart-1-soft: #9cc3f2;
+  --chart-1-strong: #0f4c9a;
   --chart-axis: #666666;
   --chart-grid: rgb(23 23 23 / 0.1);
 }
@@ -22,8 +25,11 @@
   --background: #0a0a0a;
   --foreground: #ededed;
   --danger: #f87171;
+  --priority-2: #fb923c;
+  --priority-3: #60a5fa;
+  --sun: #f59e0b;
   --chart-1: #338ced;
-  --chart-1-soft: #1f4f85;
+  --chart-1-strong: #9cc8fb;
   --chart-axis: #9c9c9c;
   --chart-grid: rgb(237 237 237 / 0.12);
 }
@@ -34,8 +40,11 @@
     --background: #0a0a0a;
     --foreground: #ededed;
     --danger: #f87171;
+    --priority-2: #fb923c;
+    --priority-3: #60a5fa;
+    --sun: #f59e0b;
     --chart-1: #338ced;
-    --chart-1-soft: #1f4f85;
+    --chart-1-strong: #9cc8fb;
     --chart-axis: #9c9c9c;
     --chart-grid: rgb(237 237 237 / 0.12);
   }
@@ -45,6 +54,9 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-danger: var(--danger);
+  --color-priority-2: var(--priority-2);
+  --color-priority-3: var(--priority-3);
+  --color-sun: var(--sun);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

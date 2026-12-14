@@ -4,6 +4,7 @@ import { SearchBox } from '@/components/search/SearchBox';
 import { QuickAddButton } from '@/components/tasks/QuickAddButton';
 import { TimerWidget } from '@/components/timer/TimerWidget';
 import { MenuButton } from './MenuButton';
+import { ThemeToggle } from './ThemeToggle';
 import { UserEmail } from './UserEmail';
 
 export function TopBar() {
@@ -19,6 +20,7 @@ export function TopBar() {
       <div className="hidden min-w-0 lg:flex">
         <UserEmail />
       </div>
+      <ThemeToggle />
       <LogoutButton />
     </header>
   );

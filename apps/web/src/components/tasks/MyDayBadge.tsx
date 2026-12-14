@@ -1,7 +1,7 @@
 /** Sun icon on tasks planned for today in My Day. */
 export function MyDayBadge() {
   return (
-    <span className="inline-flex shrink-0 text-amber-500" title="In My Day">
+    <span className="inline-flex shrink-0 text-sun" title="In My Day">
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"

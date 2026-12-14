@@ -21,7 +21,7 @@ export interface CompletedPoint {
   /** Full text for the tooltip and the table. */
   label: string;
   count: number;
-  /** Today, or the current week: drawn at full strength, the other bars lighter. */
+  /** Today, or the current week: drawn in a stronger step of the series colour. */
   current?: boolean;
 }
 
@@ -65,7 +65,7 @@ export function CompletedChart({ title, unit, points }: CompletedChartProps) {
               {points.map((point) => (
                 <Cell
                   key={point.key}
-                  fill={point.current ? 'var(--chart-1)' : 'var(--chart-1-soft)'}
+                  fill={point.current ? 'var(--chart-1-strong)' : 'var(--chart-1)'}
                 />
               ))}
             </Bar>
