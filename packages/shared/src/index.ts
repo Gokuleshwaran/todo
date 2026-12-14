@@ -145,3 +145,13 @@ export {
   timestampSchema,
 } from './schemas/reminder';
 export type { DueRemindersQuery, Reminder, ReminderAck } from './schemas/reminder';
+export {
+  STATS_DEFAULT_PERIOD,
+  STATS_PERIODS,
+  STATS_STREAK_DAYS,
+  STATS_WEEKS,
+  statsPeriodSchema,
+  statsQuerySchema,
+  statsSchema,
+} from './schemas/stats';
+export type { Stats, StatsPeriod, StatsQuery } from './schemas/stats';
