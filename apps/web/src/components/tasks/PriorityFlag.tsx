@@ -1,5 +1,5 @@
 const PRIORITIES: Record<number, { label: string; className: string }> = {
-  1: { label: 'Priority 1', className: 'text-red-600' },
+  1: { label: 'Priority 1', className: 'text-danger' },
   2: { label: 'Priority 2', className: 'text-orange-500' },
   3: { label: 'Priority 3', className: 'text-blue-600' },
 };

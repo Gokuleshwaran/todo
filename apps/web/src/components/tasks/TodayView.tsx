@@ -24,7 +24,7 @@ export function TodayView() {
 
       {hasOverdue && (
         <section aria-labelledby="overdue-heading" className="flex flex-col">
-          <h2 id="overdue-heading" className="text-sm font-semibold text-red-600">
+          <h2 id="overdue-heading" className="text-sm font-semibold text-danger">
             Overdue <span className="font-normal opacity-80">({overdue?.length})</span>
           </h2>
           <TaskList

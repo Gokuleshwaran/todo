@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
  * created for a user only sees and changes that user's rows.
  *
  * Supported: from(table).select() / insert() / update() / delete(), the
- * filters eq / neq / in / is / ilike / lt / lte / gte, order / limit, and single /
+ * filters eq / neq / in / is / ilike / lt / lte / gte, order / limit / range, and single /
  * maybeSingle. Column defaults can be registered per table with setDefaults().
  */
 
@@ -66,6 +66,7 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
   private readonly predicates: Predicate[] = [];
   private readonly sorts: { column: string; ascending: boolean; nullsFirst: boolean }[] = [];
   private max: number | null = null;
+  private offset = 0;
   private expectation: Expect = 'many';
 
   constructor(
@@ -165,6 +166,13 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
     return this;
   }
 
+  /** Rows `from` to `to` (both included) of the sorted result. */
+  range(from: number, to: number): this {
+    this.offset = from;
+    this.max = to - from + 1;
+    return this;
+  }
+
   single(): PromiseLike<FakeResult<Row>> {
     this.expectation = 'single';
     return this as unknown as PromiseLike<FakeResult<Row>>;
@@ -249,7 +257,7 @@ class FakeQuery implements PromiseLike<FakeResult<Row[] | Row>> {
       });
     }
     if (this.max !== null) {
-      output = output.slice(0, this.max);
+      output = output.slice(this.offset, this.offset + this.max);
     }
 
     if (this.expectation === 'many') {

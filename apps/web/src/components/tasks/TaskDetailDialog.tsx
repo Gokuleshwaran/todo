@@ -9,11 +9,17 @@ import {
   type UpdateTaskInput,
 } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useLocalToday } from '@/hooks/useLocalToday';
 import { useUpdateTask } from '@/hooks/useTasks';
 import { ProjectSelect } from '@/components/projects/ProjectSelect';
 import { TagPicker } from '@/components/tags/TagPicker';
+import { FocusButton } from '@/components/timer/FocusButton';
+import { TimerButton } from '@/components/timer/TimerButton';
+import { TimeEntriesSection } from '@/components/timer/TimeEntriesSection';
 import { localToday } from '@/lib/dates';
+import { fromLocalInput, toLocalInput } from '@/lib/reminders';
 import { PRIORITY_OPTIONS } from './PriorityFlag';
+import { RemindControl } from './RemindControl';
 import { RepeatControl } from './RepeatControl';
 import { SubtaskList } from './SubtaskList';
 
@@ -51,6 +57,11 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
   const [projectId, setProjectId] = useState(task.project_id ?? '');
   const [tagIds, setTagIds] = useState(task.tag_ids);
   const [recurrence, setRecurrence] = useState<Recurrence | null>(task.recurrence);
+  const savedReminder = task.remind_at ? toLocalInput(task.remind_at) : '';
+  const [remindAt, setRemindAt] = useState(savedReminder);
+  const today = useLocalToday();
+  const plannedToday = today !== null && task.my_day_date === today;
+  const [inMyDay, setInMyDay] = useState(plannedToday);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,6 +94,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
       tagIds.length === task.tag_ids.length && tagIds.every((id) => task.tag_ids.includes(id));
     if (!sameTags) patch.tag_ids = tagIds;
     if (ruleKey(recurrence) !== ruleKey(task.recurrence)) patch.recurrence = recurrence;
+    if (remindAt !== savedReminder) patch.remind_at = remindAt ? fromLocalInput(remindAt) : null;
+    if (today && inMyDay !== plannedToday) patch.my_day_date = inMyDay ? today : null;
     // Clearing the due date also clears the due time.
     if (!dueDate && task.due_time) patch.due_time = null;
 
@@ -217,14 +230,39 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {task.status !== 'done' && <TimerButton task={task} withLabel />}
+          {task.status !== 'done' && <FocusButton task={task} />}
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={inMyDay}
+            disabled={today === null}
+            onChange={(event) => setInMyDay(event.target.checked)}
+            className="h-4 w-4"
+          />
+          In My Day (planned for today)
+        </label>
+
+        <RemindControl
+          value={remindAt}
+          onChange={setRemindAt}
+          dueDate={dueDate}
+          dueTime={dueTime}
+        />
+
         <RepeatControl value={recurrence} onChange={changeRecurrence} />
 
         <SubtaskList parentId={task.id} subtasks={task.subtasks} />
 
+        <TimeEntriesSection task={task} />
+
         <TagPicker value={tagIds} onChange={setTagIds} />
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -236,7 +274,7 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
               onDelete();
               close();
             }}
-            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-red-600"
+            className="mr-auto rounded-md border border-red-500/50 px-3 py-2 text-sm text-danger"
           >
             Delete
           </button>

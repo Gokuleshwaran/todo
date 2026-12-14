@@ -28,7 +28,7 @@ export function ProjectView() {
 
   if (projects.isError) {
     return (
-      <div role="alert" className="flex items-center gap-3 text-sm text-red-600">
+      <div role="alert" className="flex items-center gap-3 text-sm text-danger">
         <span>Could not load the project.</span>
         <button type="button" className="underline" onClick={() => void projects.refetch()}>
           Try again
@@ -87,7 +87,7 @@ export function ProjectView() {
             </button>
             <button
               type="button"
-              className={`${actionClass} border-red-500/50 text-red-600`}
+              className={`${actionClass} border-red-500/50 text-danger`}
               onClick={() => setDialog('delete')}
             >
               Delete

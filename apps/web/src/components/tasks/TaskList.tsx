@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Task } from '@todo/shared';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useStartFocus } from '@/hooks/useFocus';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useCompleteTask, useUpdateTask } from '@/hooks/useTasks';
 import { DeleteTaskDialog } from './DeleteTaskDialog';
@@ -36,6 +37,7 @@ export function TaskList({
   const completeTask = useCompleteTask();
   const updateTask = useUpdateTask();
   const toast = useToast();
+  const focus = useStartFocus();
 
   function setCompleted(task: Task, completed: boolean, offerUndo: boolean) {
     if (!today) return;
@@ -83,6 +85,19 @@ export function TaskList({
     );
   }
 
+  function toggleMyDay(task: Task) {
+    if (!today) return;
+    const planned = task.my_day_date === today;
+
+    updateTask.mutate(
+      { id: task.id, patch: { my_day_date: planned ? null : today } },
+      {
+        onSuccess: () => toast({ message: planned ? 'Removed from My Day.' : 'Added to My Day.' }),
+        onError: () => toast({ tone: 'error', message: 'Could not change My Day.' }),
+      },
+    );
+  }
+
   if (isLoading) {
     return (
       <p role="status" className="py-4 text-sm opacity-70">
@@ -93,7 +108,7 @@ export function TaskList({
 
   if (isError) {
     return (
-      <div role="alert" className="flex items-center gap-3 py-4 text-sm text-red-600">
+      <div role="alert" className="flex items-center gap-3 py-4 text-sm text-danger">
         <span>Could not load your tasks.</span>
         <button type="button" onClick={onRetry} className="underline">
           Try again
@@ -121,6 +136,8 @@ export function TaskList({
             onToggleComplete={(toggled) => setCompleted(toggled, toggled.status !== 'done', true)}
             onDelete={(target) => setDeleteId(target.id)}
             meta={renderMeta?.(task)}
+            onToggleMyDay={toggleMyDay}
+            onFocus={focus.start}
             onReschedule={
               canReschedule && today ? (target) => setDueDate(target, today, true) : undefined
             }

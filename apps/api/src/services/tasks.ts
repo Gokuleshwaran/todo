@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  BOARD_DONE_DAYS,
   COMPLETED_PAGE_SIZE,
   taskSchema,
   UPCOMING_DAYS,
@@ -7,6 +8,7 @@ import {
   type CreateTaskData,
   type CreateSubtaskData,
   type ListTasksQuery,
+  type ReorderTasksInput,
   type Subtask,
   type Task,
   type TaskCounts,
@@ -16,6 +18,7 @@ import {
 } from '@todo/shared';
 import { toHttpError } from '../lib/dbError';
 import { anchorRule, nextOccurrence } from './recurrence';
+import { stopTimerOfTask, trackedSecondsByTask } from './timeEntries';
 import { addDays } from '../lib/dates';
 import { HttpError } from '../lib/httpError';
 import { escapeLike } from '../lib/like';
@@ -25,11 +28,23 @@ const TABLE = 'tasks';
 const TAG_LINKS = 'task_tags';
 /** The most tasks a search returns. */
 const SEARCH_LIMIT = 200;
+/** The most tasks one calendar range returns. */
+const CALENDAR_LIMIT = 1000;
 
 type TaskRow = Record<string, unknown> & { id: string };
 
-function parseTask(row: unknown, tagIds: string[], subtasks: Subtask[] = []): Task {
-  return taskSchema.parse({ ...(row as TaskRow), tag_ids: tagIds, subtasks });
+function parseTask(
+  row: unknown,
+  tagIds: string[],
+  subtasks: Subtask[] = [],
+  trackedSeconds = 0,
+): Task {
+  return taskSchema.parse({
+    ...(row as TaskRow),
+    tag_ids: tagIds,
+    subtasks,
+    tracked_seconds: trackedSeconds,
+  });
 }
 
 /** Subtasks per parent id, in their display order. */
@@ -73,11 +88,18 @@ async function tagIdsByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<
   return byTask;
 }
 
-async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
+/** Turns task rows into tasks, with their tag ids and subtasks. */
+export async function withTags(db: SupabaseClient, rows: unknown[]): Promise<Task[]> {
   const taskRows = rows as TaskRow[];
   const ids = taskRows.map((row) => row.id);
-  const [tags, subtasks] = await Promise.all([tagIdsByTask(db, ids), subtasksByParent(db, ids)]);
-  return taskRows.map((row) => parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? []));
+  const [tags, subtasks, tracked] = await Promise.all([
+    tagIdsByTask(db, ids),
+    subtasksByParent(db, ids),
+    trackedSecondsByTask(db, ids),
+  ]);
+  return taskRows.map((row) =>
+    parseTask(row, tags.get(row.id) ?? [], subtasks.get(row.id) ?? [], tracked.get(row.id) ?? 0),
+  );
 }
 
 /** Every tag must exist and belong to the caller (Row Level Security hides the others). */
@@ -122,6 +144,17 @@ function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskL
   switch (view) {
     case 'completed':
       return request.order('completed_at', { ascending: false });
+    case 'board':
+      return request
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true });
+    case 'calendar':
+      // Within a day: tasks without a time first, then by time.
+      return request
+        .order('due_date', { ascending: true })
+        .order('due_time', { ascending: true, nullsFirst: true })
+        .order('position', { ascending: true })
+        .order('created_at', { ascending: true });
     case 'today':
       // Most important first; within a priority the oldest date, then the earliest time.
       return request
@@ -145,7 +178,25 @@ function orderFor(view: ListTasksQuery['view'], request: TaskListRequest): TaskL
 
 /** Top-level tasks for a list view. Row Level Security limits them to the caller. */
 export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Promise<Task[]> {
-  let request = db.from(TABLE).select('*').is('parent_id', null);
+  if (query.view !== 'board') return queryTasks(db, query);
+
+  // The board is two sets: everything open, and what was completed recently.
+  const cutoff = addDays(query.today ?? '', -(BOARD_DONE_DAYS - 1));
+  const [open, done] = await Promise.all([
+    queryTasks(db, query, (request) => request.neq('status', 'done')),
+    queryTasks(db, query, (request) => request.eq('status', 'done').gte('completed_on', cutoff)),
+  ]);
+  return [...open, ...done].sort(
+    (a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at),
+  );
+}
+
+async function queryTasks(
+  db: SupabaseClient,
+  query: ListTasksQuery,
+  scope: (request: TaskListRequest) => TaskListRequest = (request) => request,
+): Promise<Task[]> {
+  let request = scope(db.from(TABLE).select('*').is('parent_id', null));
 
   switch (query.view) {
     case 'today':
@@ -175,6 +226,10 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
     case 'search':
       request = request.limit(SEARCH_LIMIT);
       break;
+    case 'calendar':
+      // The from / to filters below set the range; done tasks are included.
+      request = request.limit(CALENDAR_LIMIT);
+      break;
   }
 
   // Filters narrow whichever view was asked for, and can be combined.
@@ -202,14 +257,20 @@ export async function listTasks(db: SupabaseClient, query: ListTasksQuery): Prom
 export async function countTasks(db: SupabaseClient, query: TaskCountsQuery): Promise<TaskCounts> {
   const open = () => db.from(TABLE).select('id').is('parent_id', null).neq('status', 'done');
 
-  const [inbox, today] = await Promise.all([
+  const [inbox, today, overdue] = await Promise.all([
     open().is('project_id', null),
     open().lte('due_date', query.today),
+    open().lt('due_date', query.today),
   ]);
   if (inbox.error) throw toHttpError(inbox.error);
   if (today.error) throw toHttpError(today.error);
+  if (overdue.error) throw toHttpError(overdue.error);
 
-  return { inbox: inbox.data?.length ?? 0, today: today.data?.length ?? 0 };
+  return {
+    inbox: inbox.data?.length ?? 0,
+    today: today.data?.length ?? 0,
+    overdue: overdue.data?.length ?? 0,
+  };
 }
 
 export async function createTask(db: SupabaseClient, input: CreateTaskData): Promise<Task> {
@@ -272,7 +333,25 @@ export async function updateTask(
   input: UpdateTaskData,
 ): Promise<Task> {
   const existing = await findTask(db, id);
-  const { tag_ids: tagIds, ...patch } = input;
+  const { tag_ids: tagIds, today, ...patch } = input;
+  /** Columns that follow from the request without being part of it. */
+  let derived: Record<string, unknown> = {};
+
+  // A new reminder time arms the reminder again.
+  if (patch.remind_at !== undefined) {
+    // Stored in one format, whatever offset the browser sent.
+    if (patch.remind_at) patch.remind_at = new Date(patch.remind_at).toISOString();
+    derived = { reminded_at: null };
+  }
+
+  // Moving to Done completes the task; moving out of Done reopens it.
+  if (patch.status !== undefined && patch.status !== existing.status) {
+    if (patch.status === 'done') {
+      derived = { ...derived, ...(await completeChanges(db, existing, today ?? '')) };
+    } else if (existing.status === 'done') {
+      derived = { ...derived, completed_at: null, completed_on: null };
+    }
+  }
 
   // A time only makes sense with a date: clearing the date clears the time.
   if (patch.due_date === null) {
@@ -307,13 +386,18 @@ export async function updateTask(
   let row: unknown = existing;
   // A request that only changes tags has no task columns to update.
   if (Object.keys(patch).length > 0) {
-    const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
+    const { data, error } = await db
+      .from(TABLE)
+      .update({ ...patch, ...derived })
+      .eq('id', id)
+      .select('*')
+      .single();
     if (error) throw toHttpError(error);
     row = data;
   }
 
   if (tagIds) await setTaskTags(db, id, tagIds);
-  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks);
+  return parseTask(row, tagIds ?? existing.tag_ids, existing.subtasks, existing.tracked_seconds);
 }
 
 /**
@@ -368,6 +452,51 @@ async function createNextOccurrence(db: SupabaseClient, task: Task, today: strin
   }
 }
 
+/**
+ * Everything that changes when a task is completed, whichever endpoint did it.
+ * A repeating task hands its rule on to a new task: the finished one keeps its
+ * history but loses the rule, so reopening and completing it again cannot
+ * create a second copy. A timer running on the task is stopped and its
+ * reminder is cancelled.
+ */
+async function completeChanges(
+  db: SupabaseClient,
+  task: Task,
+  today: string,
+): Promise<Record<string, unknown>> {
+  const repeats = Boolean(task.recurrence && task.due_date);
+  if (repeats) await createNextOccurrence(db, task, today);
+  await stopTimerOfTask(db, task.id);
+  return {
+    ...completionPatch(true, today),
+    // A finished task needs no reminder.
+    remind_at: null,
+    ...(repeats ? { recurrence: null } : {}),
+  };
+}
+
+/** Saves new positions for several tasks at once (drag and drop on the board). */
+export async function reorderTasks(
+  db: SupabaseClient,
+  input: ReorderTasksInput,
+): Promise<ReorderTasksInput['items']> {
+  const ids = input.items.map((item) => item.id);
+  const found = await db.from(TABLE).select('id').in('id', ids);
+  if (found.error) throw toHttpError(found.error);
+  // Another user's task is invisible under Row Level Security.
+  if ((found.data ?? []).length !== ids.length) {
+    throw new HttpError(404, 'task_not_found', 'Task not found');
+  }
+
+  const results = await Promise.all(
+    input.items.map((item) => db.from(TABLE).update({ position: item.position }).eq('id', item.id)),
+  );
+  for (const result of results) {
+    if (result.error) throw toHttpError(result.error);
+  }
+  return input.items;
+}
+
 export async function setTaskCompleted(
   db: SupabaseClient,
   id: string,
@@ -380,21 +509,14 @@ export async function setTaskCompleted(
     return existing;
   }
 
-  // A repeating task hands its rule on to a new task. The finished one keeps
-  // its history but loses the rule, so reopening and completing it again
-  // cannot create a second copy.
-  const repeats = input.completed && existing.recurrence && existing.due_date;
-  if (repeats) await createNextOccurrence(db, existing, input.today);
-
-  const patch = completionPatch(input.completed, input.today);
-  const { data, error } = await db
-    .from(TABLE)
-    .update(repeats ? { ...patch, recurrence: null } : patch)
-    .eq('id', id)
-    .select('*')
-    .single();
+  const patch = input.completed
+    ? await completeChanges(db, existing, input.today)
+    : completionPatch(false, input.today);
+  const { data, error } = await db.from(TABLE).update(patch).eq('id', id).select('*').single();
   if (error) throw toHttpError(error);
-  return parseTask(data, existing.tag_ids, existing.subtasks);
+  // Completing stops the task's timer, which adds to its tracked time.
+  const tracked = await trackedSecondsByTask(db, [id]);
+  return parseTask(data, existing.tag_ids, existing.subtasks, tracked.get(id) ?? 0);
 }
 
 /** Subtasks, tag links and time entries go with the task through the database's cascades. */

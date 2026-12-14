@@ -103,7 +103,7 @@ export function ProjectFormDialog({ project, onClose }: ProjectFormDialogProps) 
             className="w-full rounded-md border border-foreground/20 bg-transparent px-3 py-2 text-sm outline-none focus:border-foreground/60"
           />
           {error && (
-            <p id="project-name-error" role="alert" className="text-sm text-red-600">
+            <p id="project-name-error" role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

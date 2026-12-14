@@ -89,7 +89,7 @@ export function CompletedView() {
         </button>
       )}
       {completed.isFetchNextPageError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Could not load older tasks. Try again.
         </p>
       )}

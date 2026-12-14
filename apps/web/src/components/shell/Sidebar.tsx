@@ -1,8 +1,11 @@
 import { Suspense } from 'react';
 import { SidebarProjects } from '@/components/projects/SidebarProjects';
 import { ManageTagsButton } from '@/components/tags/ManageTagsButton';
+import { FocusSettingsButton } from '@/components/timer/FocusSettingsButton';
 import { NavLink } from './NavLink';
 import { NAV_ITEMS } from './navItems';
+import { SidebarDrawer } from './SidebarDrawer';
+import { ThemeToggle } from './ThemeToggle';
 
 function NavFallback() {
   return (
@@ -18,7 +21,7 @@ function NavFallback() {
 
 export function Sidebar() {
   return (
-    <aside className="flex w-56 shrink-0 flex-col gap-6 border-r border-foreground/10 p-4">
+    <SidebarDrawer>
       <p className="px-3 text-sm font-semibold tracking-tight">Daily Work Todo</p>
 
       <nav aria-label="Main" className="flex flex-col gap-0.5">
@@ -35,7 +38,11 @@ export function Sidebar() {
         <SidebarProjects />
       </Suspense>
 
-      <ManageTagsButton />
-    </aside>
+      <div className="flex flex-col gap-0.5">
+        <ManageTagsButton />
+        <FocusSettingsButton />
+        <ThemeToggle />
+      </div>
+    </SidebarDrawer>
   );
 }

@@ -11,6 +11,7 @@ import { COMPLETED_PAGE_SIZE } from '@todo/shared';
 import type {
   CompleteTaskInput,
   CreateTaskInput,
+  MyDay,
   Task,
   TaskCounts,
   TaskDetail,
@@ -24,25 +25,42 @@ export interface TaskListParams {
   view: TaskListView;
   /** The user's local date (`YYYY-MM-DD`); needed for the today view. */
   today?: string;
-  /** Needed for the project view. */
+  /** Needed for the project view; a filter on the board. */
   project_id?: string;
+  /** Calendar range: due on or after / on or before these dates. */
+  from?: string;
+  to?: string;
 }
 
 export const taskKeys = {
   all: ['tasks'] as const,
   lists: () => [...taskKeys.all, 'list'] as const,
   list: (params: TaskListParams) =>
-    [...taskKeys.lists(), params.view, params.today ?? null, params.project_id ?? null] as const,
+    [
+      ...taskKeys.lists(),
+      params.view,
+      params.today ?? null,
+      params.project_id ?? null,
+      params.from ?? null,
+      params.to ?? null,
+    ] as const,
   detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
   counts: (today: string | null) => [...taskKeys.all, 'counts', today] as const,
   completed: () => [...taskKeys.all, 'completed'] as const,
   search: (query: string) => [...taskKeys.all, 'search', query] as const,
+  myDays: () => [...taskKeys.all, 'day'] as const,
+  /** Shaped like a list key: the view at index 2, the day at index 3. */
+  myDay: (today: string | null) => [...taskKeys.myDays(), 'my-day', today] as const,
 };
 
-/** Task changes also move the per-project counts in the sidebar. */
+/**
+ * Task changes also move the per-project counts in the sidebar, and
+ * completing a task stops its timer.
+ */
 export function refreshTaskData(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ['time-entries'] }),
     queryClient.invalidateQueries({ queryKey: ['projects'] }),
   ]);
 }
@@ -54,10 +72,12 @@ export function isOptimistic(task: Pick<Task, 'id'>): boolean {
   return task.id.startsWith(OPTIMISTIC_PREFIX);
 }
 
-function listPath({ view, today, project_id }: TaskListParams): string {
+function listPath({ view, today, project_id, from, to }: TaskListParams): string {
   const query = new URLSearchParams({ view });
   if (today) query.set('today', today);
   if (project_id) query.set('project_id', project_id);
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
   return `/tasks?${query.toString()}`;
 }
 
@@ -78,11 +98,12 @@ function optimisticTask(input: CreateTaskInput): Task {
     project_id: input.project_id ?? null,
     parent_id: null,
     position: 0,
-    my_day_date: null,
+    my_day_date: input.my_day_date ?? null,
     completed_at: null,
     completed_on: null,
     tag_ids: input.tag_ids ?? [],
     subtasks: [],
+    tracked_seconds: 0,
     created_at: now,
     updated_at: now,
   };
@@ -107,34 +128,40 @@ export function useCreateTask(list?: TaskListParams) {
     mutationFn: (input: CreateTaskInput) =>
       apiFetch<Task>('/tasks', { method: 'POST', body: input }),
     onMutate: async (input) => {
-      if (!list) return undefined;
+      await queryClient.cancelQueries({ queryKey: taskKeys.all });
 
-      const key = taskKeys.list(list);
-      await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<Task[]>(key);
-      queryClient.setQueryData<Task[]>(key, (current) => [
-        ...(current ?? []),
-        optimisticTask(input),
-      ]);
-      return { key, previous };
+      const task = optimisticTask(input);
+      const target = list ? JSON.stringify(taskKeys.list(list)) : null;
+      return changeLists(queryClient, (tasks, key) => {
+        // A task planned for a day also shows up in that day's My Day.
+        const inMyDay =
+          key[2] === 'my-day' && Boolean(task.my_day_date) && key[3] === task.my_day_date;
+        return JSON.stringify(key) === target || inMyDay ? [...tasks, task] : tasks;
+      });
     },
-    onError: (_error, _input, context) => {
-      if (context) queryClient.setQueryData(context.key, context.previous);
-    },
+    onError: (_error, _input, snapshot) => restoreLists(queryClient, snapshot),
     onSettled: () => refreshTaskData(queryClient),
   });
 }
 
-export type ListSnapshot = [QueryKey, Task[] | undefined][];
+export type ListSnapshot = [QueryKey, unknown][];
 
-/** Applies `change` to every cached task list and returns what was there, for rollback. */
+/**
+ * Applies `change` to every cached task list (My Day's tasks included) and
+ * returns what was there, for rollback.
+ */
 export function changeLists(
   queryClient: QueryClient,
   change: (tasks: Task[], key: QueryKey) => Task[],
 ): ListSnapshot {
-  const snapshot = queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() });
-  for (const [key, tasks] of snapshot) {
+  const snapshot: ListSnapshot = [];
+  for (const [key, tasks] of queryClient.getQueriesData<Task[]>({ queryKey: taskKeys.lists() })) {
+    snapshot.push([key, tasks]);
     if (tasks) queryClient.setQueryData<Task[]>(key, change(tasks, key));
+  }
+  for (const [key, day] of queryClient.getQueriesData<MyDay>({ queryKey: taskKeys.myDays() })) {
+    snapshot.push([key, day]);
+    if (day) queryClient.setQueryData<MyDay>(key, { ...day, tasks: change(day.tasks, key) });
   }
   return snapshot;
 }
@@ -145,12 +172,20 @@ export function restoreLists(queryClient: QueryClient, snapshot: ListSnapshot | 
   }
 }
 
-/** Whether a task still fits the project rule of a list (keys are built by taskKeys.list). */
+/** Whether a task still fits the rule of a list: its project, or its day in My Day. */
 function belongsInList(task: Task, key: QueryKey): boolean {
-  const [, , view, , projectId] = key;
+  const [, , view, day, projectId] = key;
+  if (view === 'my-day') return task.my_day_date === day;
   if (view === 'inbox') return task.project_id === null;
   if (view === 'project') return task.project_id === projectId;
+  // The board can be narrowed to one project.
+  if (view === 'board' && projectId) return task.project_id === projectId;
   return true;
+}
+
+/** Views that keep showing a task after it is completed (struck through or in a Done column). */
+function showsDoneTasks(key: QueryKey): boolean {
+  return key[2] === 'board' || key[2] === 'calendar' || key[2] === 'my-day';
 }
 
 /** Sidebar badge numbers; refreshed whenever a task changes. */
@@ -230,7 +265,8 @@ export function useUpdateTask() {
 
 /**
  * Completes or reopens a task. Either way the task leaves the list it is
- * shown in straight away, and comes back if the save fails.
+ * shown in straight away (the board and calendar show it as done instead),
+ * and comes back if the save fails.
  */
 export function useCompleteTask() {
   const queryClient = useQueryClient();
@@ -238,19 +274,25 @@ export function useCompleteTask() {
   return useMutation({
     mutationFn: ({ id, ...body }: CompleteTaskInput & { id: string }) =>
       apiFetch<Task>(`/tasks/${id}/complete`, { method: 'PATCH', body }),
-    onMutate: async ({ id }) => {
+    onMutate: async ({ id, completed }) => {
       await queryClient.cancelQueries({ queryKey: taskKeys.all });
-      const lists = changeLists(queryClient, (tasks) => tasks.filter((task) => task.id !== id));
+      const lists = changeLists(queryClient, (tasks, key) =>
+        showsDoneTasks(key)
+          ? tasks.map((task) =>
+              task.id === id ? { ...task, status: completed ? 'done' : 'todo' } : task,
+            )
+          : tasks.filter((task) => task.id !== id),
+      );
 
       // The Completed view is paged, so it is kept in its own cache entry.
-      const completed = queryClient.getQueryData<CompletedPages>(taskKeys.completed());
-      if (completed) {
+      const completedPages = queryClient.getQueryData<CompletedPages>(taskKeys.completed());
+      if (completedPages) {
         queryClient.setQueryData<CompletedPages>(taskKeys.completed(), {
-          ...completed,
-          pages: completed.pages.map((page) => page.filter((task) => task.id !== id)),
+          ...completedPages,
+          pages: completedPages.pages.map((page) => page.filter((task) => task.id !== id)),
         });
       }
-      return { lists, completed };
+      return { lists, completed: completedPages };
     },
     onError: (_error, _variables, context) => {
       restoreLists(queryClient, context?.lists);
