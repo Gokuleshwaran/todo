@@ -37,9 +37,9 @@ export function ProjectChart({ stats, period }: ProjectChartProps) {
   return (
     <section aria-labelledby="dashboard-project-heading" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="dashboard-project-heading" className="text-sm font-semibold">
-          Per project, {period}
-        </h2>
+        <h3 id="dashboard-project-heading" className="text-sm font-semibold">
+          Per project
+        </h3>
         <div
           role="group"
           aria-label="Show per project"

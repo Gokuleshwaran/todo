@@ -1,6 +1,14 @@
 import type { Stats } from '@todo/shared';
 import { describe, expect, it } from 'vitest';
-import { formatRate, isEmptyStats, pluralize, projectRows, rangeDates } from '../src/lib/stats';
+import {
+  formatRate,
+  goalProgress,
+  isEmptyStats,
+  isQuietPeriod,
+  pluralize,
+  projectRows,
+  rangeDates,
+} from '../src/lib/stats';
 
 const empty: Stats = {
   from: '2026-12-08',
@@ -108,5 +116,32 @@ describe('projectRows', () => {
       ['No project', 5],
       ['Work', 1],
     ]);
+  });
+});
+
+describe('isQuietPeriod', () => {
+  it('is true only when nothing happened in the range', () => {
+    expect(isQuietPeriod(empty)).toBe(true);
+    // Open tasks and an old streak say nothing about the range.
+    expect(isQuietPeriod(withSummary({ open: 4, longest_streak: 9 }))).toBe(true);
+    expect(isQuietPeriod(withSummary({ completed_in_range: 1 }))).toBe(false);
+    expect(isQuietPeriod(withSummary({ tracked_seconds: 60 }))).toBe(false);
+    expect(isQuietPeriod(withSummary({ completion_rate: { done: 0, total: 2, rate: 0 } }))).toBe(
+      false,
+    );
+    expect(isQuietPeriod({ ...empty, focus: { sessions: 1, seconds: 1500 } })).toBe(false);
+  });
+});
+
+describe('goalProgress', () => {
+  it('has no progress to show without a goal', () => {
+    expect(goalProgress(3, null)).toEqual({ ratio: 0, met: false, remaining: null });
+  });
+
+  it('fills up towards the goal and stops at full', () => {
+    expect(goalProgress(0, 5)).toEqual({ ratio: 0, met: false, remaining: 5 });
+    expect(goalProgress(3, 5)).toEqual({ ratio: 0.6, met: false, remaining: 2 });
+    expect(goalProgress(5, 5)).toEqual({ ratio: 1, met: true, remaining: 0 });
+    expect(goalProgress(8, 5)).toEqual({ ratio: 1, met: true, remaining: 0 });
   });
 });

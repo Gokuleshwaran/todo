@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useLocalToday } from '@/hooks/useLocalToday';
+import { useSaveSettings, useSettings } from '@/hooks/useSettings';
 import { useStats } from '@/hooks/useStats';
+import { errorMessage } from '@/lib/api';
 import {
   isEmptyStats,
+  isQuietPeriod,
   rangeDates,
   STATS_RANGE_LABELS,
   STATS_RANGE_PHRASES,
@@ -15,13 +18,17 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { useToast } from '@/components/ui/ToastProvider';
 import { CompletedChart } from './CompletedChart';
+import { DashboardSection } from './DashboardSection';
+import { GoalDialog } from './GoalDialog';
+import { NowStrip } from './NowStrip';
+import { PeriodTiles } from './PeriodTiles';
 import { ProjectChart } from './ProjectChart';
-import { StatTiles } from './StatTiles';
 
 const day = (date: string, pattern: string) => format(parseISO(date), pattern);
 
-/** The dashboard: headline numbers, completed tasks over time and time per project. */
+/** The dashboard: how today is going, the selected period, and where the time went. */
 export function DashboardView() {
   const today = useLocalToday();
   const [range, setRange] = useState<StatsRange>('7d');
@@ -29,6 +36,20 @@ export function DashboardView() {
   const stats = useStats(dates?.from ?? null, dates?.to ?? null, today);
   const data = stats.data;
   const period = STATS_RANGE_PHRASES[range];
+  const settings = useSettings();
+  const saveSettings = useSaveSettings();
+  const toast = useToast();
+  const [editingGoal, setEditingGoal] = useState(false);
+  const goal = settings.data?.daily_task_goal ?? null;
+
+  const saveGoal = (next: number | null) =>
+    saveSettings.mutate(
+      { daily_task_goal: next },
+      {
+        onError: (error) =>
+          toast({ message: errorMessage(error) ?? 'Could not save your goal.', tone: 'error' }),
+      },
+    );
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -76,25 +97,51 @@ export function DashboardView() {
 
       {data && today && !stats.isError && !isEmptyStats(data) && (
         <div
-          className={`flex flex-col gap-8 ${stats.isPlaceholderData ? 'opacity-60' : ''}`}
+          className={`flex flex-col gap-10 ${stats.isPlaceholderData ? 'opacity-60' : ''}`}
           aria-busy={stats.isPlaceholderData}
         >
-          <StatTiles stats={data} period={period} />
-          <div className="grid gap-8">
-            <CompletedChart
-              title={`Completed per day, ${period}`}
-              unit="Day"
-              points={data.per_day.map((item) => ({
-                key: item.date,
-                tick: day(item.date, 'd MMM'),
-                label: day(item.date, 'EEEE d MMMM') + (item.date === today ? ' (today)' : ''),
-                count: item.completed,
-                current: item.date === today,
-              }))}
+          <DashboardSection title="Right now" note="Today, whatever range is selected">
+            <NowStrip
+              summary={data.summary}
+              goal={goal}
+              goalStatus={settings.isPending ? 'loading' : settings.isError ? 'error' : 'ready'}
+              onEditGoal={() => setEditingGoal(true)}
+              onRetryGoal={() => void settings.refetch()}
             />
-          </div>
-          <ProjectChart stats={data} period={period} />
+          </DashboardSection>
+
+          <DashboardSection title="In this period" note={STATS_RANGE_LABELS[range]}>
+            <PeriodTiles stats={data} />
+            {isQuietPeriod(data) ? (
+              <p className="rounded-lg border border-dashed border-foreground/20 p-4 text-sm opacity-80">
+                Nothing was completed, due or tracked in {period}. Pick another range to look
+                further back.
+              </p>
+            ) : (
+              <CompletedChart
+                title="Completed per day"
+                unit="Day"
+                points={data.per_day.map((item) => ({
+                  key: item.date,
+                  tick: day(item.date, 'd MMM'),
+                  label: day(item.date, 'EEEE d MMMM') + (item.date === today ? ' (today)' : ''),
+                  count: item.completed,
+                  current: item.date === today,
+                }))}
+              />
+            )}
+          </DashboardSection>
+
+          {!isQuietPeriod(data) && (
+            <DashboardSection title="Where the time went" note={STATS_RANGE_LABELS[range]}>
+              <ProjectChart stats={data} period={period} />
+            </DashboardSection>
+          )}
         </div>
+      )}
+
+      {editingGoal && (
+        <GoalDialog goal={goal} onSave={saveGoal} onClose={() => setEditingGoal(false)} />
       )}
     </div>
   );

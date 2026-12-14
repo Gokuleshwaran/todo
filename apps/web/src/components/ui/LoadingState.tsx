@@ -55,16 +55,21 @@ function CalendarShape() {
 
 function DashboardShape() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
+      <div className="grid gap-3 lg:grid-cols-5">
+        <Skeleton className="h-28 rounded-lg lg:col-span-2" />
+        <div className="grid grid-cols-3 gap-3 lg:col-span-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-28 rounded-lg" />
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }, (_, index) => (
+        {Array.from({ length: 4 }, (_, index) => (
           <Skeleton key={index} className="h-24 rounded-lg" />
         ))}
       </div>
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Skeleton className="h-56 rounded-lg" />
-        <Skeleton className="h-56 rounded-lg" />
-      </div>
+      <Skeleton className="h-56 rounded-lg" />
     </div>
   );
 }

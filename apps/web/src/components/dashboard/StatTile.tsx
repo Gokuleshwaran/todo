@@ -1,23 +1,34 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 interface StatTileProps {
   label: string;
   value: string;
   /** A short line under the number. */
-  detail?: string;
+  detail?: ReactNode;
   /** Makes the tile a link to the tasks behind the number. */
   href?: string;
   /** Marks a number that needs attention, such as overdue tasks. */
   tone?: 'default' | 'danger';
 }
 
-const frameClass = 'flex h-full flex-col gap-1 rounded-lg border border-foreground/10 p-4';
+const frameClass = 'flex h-full flex-col gap-1 rounded-lg border border-foreground/10 p-3 sm:p-4';
 
-/** One headline number of the dashboard. */
+/** One headline number of the dashboard. As a link it carries an arrow and reacts to hover. */
 export function StatTile({ label, value, detail, href, tone = 'default' }: StatTileProps) {
   const body = (
     <>
-      <dt className="text-xs font-medium opacity-70">{label}</dt>
+      <dt className="flex items-start justify-between gap-2 text-xs font-medium">
+        <span className="opacity-70">{label}</span>
+        {href && (
+          <span
+            aria-hidden="true"
+            className="opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+          >
+            →
+          </span>
+        )}
+      </dt>
       <dd
         className={
           'text-2xl font-semibold tracking-tight tabular-nums ' +
@@ -34,7 +45,10 @@ export function StatTile({ label, value, detail, href, tone = 'default' }: StatT
   return (
     <div className="min-w-0">
       {href ? (
-        <Link href={href} className={`${frameClass} hover:bg-foreground/5`}>
+        <Link
+          href={href}
+          className={`group ${frameClass} hover:border-foreground/30 hover:bg-foreground/5`}
+        >
           {body}
         </Link>
       ) : (

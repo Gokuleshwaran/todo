@@ -40,9 +40,9 @@ export function CompletedChart({ title, unit, points }: CompletedChartProps) {
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <h2 id={headingId} className="text-sm font-semibold">
+      <h3 id={headingId} className="text-sm font-semibold">
         {title}
-      </h2>
+      </h3>
       <div aria-hidden="true" className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>

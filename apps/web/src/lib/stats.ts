@@ -58,3 +58,32 @@ export function projectRows(
     .filter((row) => row.value > 0)
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
 }
+
+/** True when the selected range has nothing completed, due, tracked or focused on. */
+export function isQuietPeriod(stats: Stats): boolean {
+  const { summary } = stats;
+  return (
+    summary.completed_in_range === 0 &&
+    summary.completion_rate.total === 0 &&
+    summary.tracked_seconds === 0 &&
+    stats.focus.sessions === 0
+  );
+}
+
+export interface GoalProgress {
+  /** How far towards the goal, 0–1; 0 without a goal. */
+  ratio: number;
+  met: boolean;
+  /** Tasks still to complete; null without a goal. */
+  remaining: number | null;
+}
+
+/** Today's progress towards the daily goal. */
+export function goalProgress(done: number, goal: number | null): GoalProgress {
+  if (goal === null) return { ratio: 0, met: false, remaining: null };
+  return {
+    ratio: Math.min(1, Math.max(0, done) / goal),
+    met: done >= goal,
+    remaining: Math.max(0, goal - done),
+  };
+}
