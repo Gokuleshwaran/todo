@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { perWeek, streaks } from '../src/services/stats';
-import { ALICE, ALICE_AUTH, BOB_AUTH, createTasksTestApp } from './helpers/tasksApp';
+import { heatmap, patterns, streaks } from '../src/services/stats';
+import { ALICE, ALICE_AUTH, BOB, BOB_AUTH, createTasksTestApp } from './helpers/tasksApp';
 
 const { app, db } = createTasksTestApp();
 /** A Monday. */
@@ -63,8 +63,24 @@ describe('GET /api/v1/stats', () => {
       tracked_seconds: 0,
     });
     expect(res.body.data.per_day[6]).toEqual({ date: DAY, completed: 0, tracked_seconds: 0 });
-    expect(res.body.data.per_week).toHaveLength(12);
-    expect(res.body.data.per_week[11]).toEqual({ week_start: DAY, completed: 0 });
+    expect(res.body.data.focus).toEqual({ sessions: 0, seconds: 0 });
+    expect(res.body.data.previous).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-07',
+      completed: 0,
+      completion_rate: { done: 0, total: 0, rate: null },
+      tracked_seconds: 0,
+      focus_sessions: 0,
+    });
+    expect(res.body.data.heatmap).toHaveLength(126);
+    expect(res.body.data.heatmap[0]).toEqual({ date: '2026-08-11', completed: 0 });
+    expect(res.body.data.heatmap[125]).toEqual({ date: DAY, completed: 0 });
+    expect(res.body.data.patterns).toEqual({
+      from: '2026-09-16',
+      to: DAY,
+      by_weekday: [0, 0, 0, 0, 0, 0, 0],
+      by_hour: Array.from({ length: 24 }, () => 0),
+    });
   });
 
   it('counts completed tasks and tracked time per day, without subtasks', async () => {
@@ -120,19 +136,128 @@ describe('GET /api/v1/stats', () => {
     });
   });
 
-  it('counts completed tasks per week, Monday to Sunday', async () => {
+  it('fills the heatmap with the completions of the last 126 days', async () => {
     await finish(DAY);
-    await finish('2026-12-13');
-    await finish('2026-12-07');
-    await finish('2026-09-28');
-    // Before the first of the 12 weeks.
-    await finish('2026-09-27');
+    await finish(DAY);
+    await finish('2026-08-11');
+    // The day before the heatmap starts.
+    await finish('2026-08-10');
 
-    const weeks = (await stats(WEEK)).body.data.per_week;
+    const days = (await stats(WEEK)).body.data.heatmap;
 
-    expect(weeks[0]).toEqual({ week_start: '2026-09-28', completed: 1 });
-    expect(weeks[10]).toEqual({ week_start: '2026-12-07', completed: 2 });
-    expect(weeks[11]).toEqual({ week_start: DAY, completed: 1 });
+    expect(days[0]).toEqual({ date: '2026-08-11', completed: 1 });
+    expect(days[125]).toEqual({ date: DAY, completed: 2 });
+    expect(days.reduce((sum: number, day: { completed: number }) => sum + day.completed, 0)).toBe(
+      3,
+    );
+  });
+
+  it('gives the same numbers for the range of equal length just before', async () => {
+    // Range: 8–14 Dec. Previous: 1–7 Dec.
+    await finish('2026-12-10');
+    const before = await finish('2026-12-07');
+    await finish('2026-12-01');
+    await finish('2026-11-30');
+    await post({ title: 'Due before, open', due_date: '2026-12-03' });
+    await finish('2026-12-04', { due_date: '2026-12-04' });
+    await post({ title: 'Due in range, open', due_date: '2026-12-09' });
+    await addTime(before.id, 600, '2026-12-07');
+    await addTime(before.id, 300, '2026-12-01');
+    await addTime(before.id, 999, '2026-11-30');
+    await addTime(before.id, 120, '2026-12-08');
+
+    const data = (await stats(WEEK)).body.data;
+
+    expect(data.previous).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-07',
+      completed: 3,
+      completion_rate: { done: 1, total: 2, rate: 0.5 },
+      tracked_seconds: 900,
+      focus_sessions: 0,
+    });
+    expect(data.summary.completed_in_range).toBe(1);
+    expect(data.summary.completion_rate).toEqual({ done: 0, total: 1, rate: 0 });
+    expect(data.summary.tracked_seconds).toBe(120);
+    // Time from before the range stays out of the per-project numbers.
+    expect(data.per_project.map((row: { tracked_seconds: number }) => row.tracked_seconds)).toEqual(
+      [120],
+    );
+  });
+
+  it('counts only full Pomodoro sessions as sessions, but all focus time', async () => {
+    const task = (await post({ title: 'Focus' })).body.data;
+    const entry = (id: string, date: string, duration: number, kind = 'pomodoro') => ({
+      id,
+      user_id: ALICE,
+      task_id: task.id,
+      entry_date: date,
+      started_at: `${date}T09:00:00.000Z`,
+      ended_at: `${date}T10:00:00.000Z`,
+      duration_seconds: duration,
+      kind,
+      planned_seconds: kind === 'pomodoro' ? 1500 : null,
+    });
+    db.seed('time_entries', [
+      entry('e1', DAY, 1500),
+      entry('e2', DAY, 1500),
+      entry('e3', '2026-12-12', 600),
+      entry('e4', DAY, 3000, 'timer'),
+      entry('e5', '2026-12-05', 1500),
+    ]);
+
+    const data = (await stats(WEEK)).body.data;
+
+    expect(data.focus).toEqual({ sessions: 2, seconds: 3600 });
+    expect(data.previous.focus_sessions).toBe(1);
+    expect(data.summary.tracked_seconds).toBe(6600);
+  });
+
+  it('groups completions by weekday and by hour in the time zone asked for', async () => {
+    const done = (id: string, on: string, at: string | null, userId = ALICE) => ({
+      id,
+      user_id: userId,
+      title: id,
+      status: 'done',
+      parent_id: null,
+      project_id: null,
+      due_date: null,
+      completed_on: on,
+      completed_at: at,
+    });
+    db.seed('tasks', [
+      // A Monday, 20:45 UTC: already 02:15 on Tuesday in Kolkata, where the user's day is the 14th.
+      done('t1', DAY, '2026-12-14T20:45:00.000Z'),
+      done('t2', DAY, '2026-12-14T03:10:00.000Z'),
+      // A Sunday.
+      done('t3', '2026-12-13', '2026-12-13T03:40:00.000Z'),
+      // The first day of the 90, and the day before it.
+      done('t4', '2026-09-16', '2026-09-16T10:00:00.000Z'),
+      done('t5', '2026-09-15', '2026-09-15T10:00:00.000Z'),
+      done('t6', DAY, '2026-12-14T03:00:00.000Z', BOB),
+    ]);
+
+    const utc = (await stats(WEEK)).body.data.patterns;
+    const kolkata = (await stats({ ...WEEK, tz: 'Asia/Kolkata' })).body.data.patterns;
+
+    // Monday first: two on Monday, one on Wednesday (16 Sep), one on Sunday.
+    expect(utc.by_weekday).toEqual([2, 0, 1, 0, 0, 0, 1]);
+    expect(kolkata.by_weekday).toEqual(utc.by_weekday);
+    expect(utc.by_hour[20]).toBe(1);
+    expect(utc.by_hour[3]).toBe(2);
+    expect(utc.by_hour[10]).toBe(1);
+    expect(kolkata.by_hour[2]).toBe(1);
+    expect(kolkata.by_hour[8]).toBe(1);
+    expect(kolkata.by_hour[9]).toBe(1);
+    expect(kolkata.by_hour[15]).toBe(1);
+    expect(kolkata.by_hour.reduce((sum: number, value: number) => sum + value, 0)).toBe(4);
+  });
+
+  it('returns 400 for a time zone that does not exist', async () => {
+    const res = await stats({ ...WEEK, tz: 'Mars/Olympus' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].path).toBe('query.tz');
   });
 
   it('counts the current and the longest streak', async () => {
@@ -278,9 +403,16 @@ describe('GET /api/v1/stats', () => {
 });
 
 describe('stats helpers', () => {
-  it('ignores completions dated after today in the weekly series', () => {
-    const weeks = perWeek(new Map([['2026-12-16', 3]]), DAY);
-    expect(weeks[11]).toEqual({ week_start: DAY, completed: 0 });
+  it('leaves completions dated after today out of the heatmap', () => {
+    const days = heatmap(new Map([['2026-12-16', 3]]), DAY);
+    expect(days).toHaveLength(126);
+    expect(days.every((day) => day.completed === 0)).toBe(true);
+  });
+
+  it('counts a task without a completion time by weekday only', () => {
+    const result = patterns([{ completed_on: DAY, completed_at: null }], DAY);
+    expect(result.by_weekday[0]).toBe(1);
+    expect(result.by_hour.every((value) => value === 0)).toBe(true);
   });
 
   it('does not count a streak past the start of the look-back', () => {

@@ -150,8 +150,9 @@ export type { DueRemindersQuery, Reminder, ReminderAck } from './schemas/reminde
 export {
   STATS_MAX_RANGE_DAYS,
   STATS_NO_PROJECT,
+  STATS_HEATMAP_DAYS,
+  STATS_PATTERN_DAYS,
   STATS_STREAK_DAYS,
-  STATS_WEEKS,
   statsQuerySchema,
   statsSchema,
 } from './schemas/stats';

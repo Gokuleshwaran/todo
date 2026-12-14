@@ -32,7 +32,7 @@ export function isEmptyStats(stats: Stats): boolean {
     summary.completed_in_range === 0 &&
     summary.completion_rate.total === 0 &&
     summary.tracked_seconds === 0 &&
-    stats.per_week.every((week) => week.completed === 0)
+    stats.heatmap.every((day) => day.completed === 0)
   );
 }
 

@@ -16,7 +16,22 @@ const empty: Stats = {
     tracked_seconds: 0,
   },
   per_day: [{ date: '2026-12-14', completed: 0, tracked_seconds: 0 }],
-  per_week: [{ week_start: '2026-12-14', completed: 0 }],
+  focus: { sessions: 0, seconds: 0 },
+  previous: {
+    from: '2026-12-01',
+    to: '2026-12-07',
+    completed: 0,
+    completion_rate: { done: 0, total: 0, rate: null },
+    tracked_seconds: 0,
+    focus_sessions: 0,
+  },
+  heatmap: [{ date: '2026-12-14', completed: 0 }],
+  patterns: {
+    from: '2026-09-16',
+    to: '2026-12-14',
+    by_weekday: [0, 0, 0, 0, 0, 0, 0],
+    by_hour: Array.from({ length: 24 }, () => 0),
+  },
   per_project: [],
 };
 const withSummary = (patch: Partial<Stats['summary']>): Stats => ({
@@ -46,9 +61,7 @@ describe('isEmptyStats', () => {
     expect(isEmptyStats(withSummary({ open: 1 }))).toBe(false);
     expect(isEmptyStats(withSummary({ tracked_seconds: 60 }))).toBe(false);
     expect(isEmptyStats(withSummary({ longest_streak: 2 }))).toBe(false);
-    expect(isEmptyStats({ ...empty, per_week: [{ week_start: '2026-12-14', completed: 1 }] })).toBe(
-      false,
-    );
+    expect(isEmptyStats({ ...empty, heatmap: [{ date: '2026-12-14', completed: 1 }] })).toBe(false);
   });
 });
 

@@ -2,10 +2,8 @@
 
 import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { STATS_WEEKS } from '@todo/shared';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useStats } from '@/hooks/useStats';
-import { shiftDays } from '@/lib/calendar';
 import {
   isEmptyStats,
   rangeDates,
@@ -82,7 +80,7 @@ export function DashboardView() {
           aria-busy={stats.isPlaceholderData}
         >
           <StatTiles stats={data} period={period} />
-          <div className="grid gap-8 lg:grid-cols-2">
+          <div className="grid gap-8">
             <CompletedChart
               title={`Completed per day, ${period}`}
               unit="Day"
@@ -92,19 +90,6 @@ export function DashboardView() {
                 label: day(item.date, 'EEEE d MMMM') + (item.date === today ? ' (today)' : ''),
                 count: item.completed,
                 current: item.date === today,
-              }))}
-            />
-            <CompletedChart
-              title={`Completed per week, last ${STATS_WEEKS} weeks`}
-              unit="Week"
-              points={data.per_week.map((item, index) => ({
-                key: item.week_start,
-                tick: day(item.week_start, 'd MMM'),
-                label:
-                  `${day(item.week_start, 'd MMM')} – ${day(shiftDays(item.week_start, 6), 'd MMM')}` +
-                  (index === data.per_week.length - 1 ? ' (this week)' : ''),
-                count: item.completed,
-                current: index === data.per_week.length - 1,
               }))}
             />
           </div>
