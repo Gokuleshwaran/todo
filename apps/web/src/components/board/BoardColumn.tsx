@@ -37,7 +37,7 @@ export function BoardColumn({
     <section
       aria-labelledby={headingId}
       className={
-        'flex min-h-40 w-72 shrink-0 flex-col gap-3 rounded-lg border p-3 ' +
+        'flex min-h-40 w-[85vw] max-w-72 shrink-0 snap-start flex-col gap-3 rounded-lg border p-3 ' +
         (isOver ? 'border-foreground/50 bg-foreground/10' : 'border-foreground/10 bg-foreground/5')
       }
     >

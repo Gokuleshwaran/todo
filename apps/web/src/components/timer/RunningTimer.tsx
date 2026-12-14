@@ -57,7 +57,7 @@ export function RunningTimer({ entry }: { entry: RunningEntry }) {
     >
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
       {isFocus && <span className="shrink-0 font-medium">Focus</span>}
-      <span className="max-w-56 truncate" title={entry.task_title}>
+      <span className="hidden max-w-56 truncate sm:inline" title={entry.task_title}>
         {entry.task_title}
       </span>
       {now !== 0 && (

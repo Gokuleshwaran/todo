@@ -29,11 +29,14 @@ export function QuickAddButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="q"
-        className="flex items-center gap-2 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background"
+        aria-label="Quick add"
+        className="flex shrink-0 items-center gap-2 rounded-md bg-foreground px-3 py-1.5 text-sm font-medium text-background"
       >
         <span aria-hidden="true">+</span>
-        <span>Quick add</span>
-        <kbd className="rounded border border-background/40 px-1 text-xs font-normal">Q</kbd>
+        <span className="hidden sm:inline">Quick add</span>
+        <kbd className="hidden rounded border border-background/40 px-1 text-xs font-normal sm:inline">
+          Q
+        </kbd>
       </button>
       {open && <QuickAddDialog onClose={() => setOpen(false)} />}
     </>

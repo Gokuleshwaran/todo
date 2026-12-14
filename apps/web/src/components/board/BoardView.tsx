@@ -218,7 +218,7 @@ export function BoardView() {
               setDraft(null);
             }}
           >
-            <div className="flex gap-4 overflow-x-auto pb-2" aria-describedby="board-help">
+            <div className="flex snap-x gap-4 overflow-x-auto pb-2" aria-describedby="board-help">
               {BOARD_STATUSES.map((status) => (
                 <BoardColumn
                   key={status}
