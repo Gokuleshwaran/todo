@@ -44,3 +44,17 @@ export function formatRate(rate: number | null): string {
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+export type ProjectMeasure = 'time' | 'completed';
+type ProjectRow = Stats['per_project'][number];
+
+/** The projects that have something to show for a measure, largest first, with that value. */
+export function projectRows(
+  projects: ProjectRow[],
+  measure: ProjectMeasure,
+): (ProjectRow & { value: number })[] {
+  return projects
+    .map((row) => ({ ...row, value: measure === 'time' ? row.tracked_seconds : row.completed }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+}

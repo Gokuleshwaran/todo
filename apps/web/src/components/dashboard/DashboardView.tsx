@@ -15,8 +15,8 @@ import {
   type StatsRange,
 } from '@/lib/stats';
 import { CompletedChart } from './CompletedChart';
+import { ProjectChart } from './ProjectChart';
 import { StatTiles } from './StatTiles';
-import { TimeByProject } from './TimeByProject';
 
 const day = (date: string, pattern: string) => format(parseISO(date), pattern);
 
@@ -107,7 +107,7 @@ export function DashboardView() {
               }))}
             />
           </div>
-          <TimeByProject stats={data} period={period} />
+          <ProjectChart stats={data} period={period} />
         </div>
       )}
     </div>

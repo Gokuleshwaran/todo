@@ -1,6 +1,6 @@
 import type { Stats } from '@todo/shared';
 import { describe, expect, it } from 'vitest';
-import { formatRate, isEmptyStats, pluralize, rangeDates } from '../src/lib/stats';
+import { formatRate, isEmptyStats, pluralize, projectRows, rangeDates } from '../src/lib/stats';
 
 const empty: Stats = {
   from: '2026-12-08',
@@ -64,5 +64,36 @@ describe('formatRate and pluralize', () => {
     expect(pluralize(1, 'day')).toBe('1 day');
     expect(pluralize(0, 'day')).toBe('0 days');
     expect(pluralize(3, 'task')).toBe('3 tasks');
+  });
+});
+
+describe('projectRows', () => {
+  const projects: Stats['per_project'] = [
+    { project_id: null, name: 'No project', color: '#64748b', completed: 5, tracked_seconds: 0 },
+    {
+      project_id: '11111111-1111-4111-8111-111111111111',
+      name: 'Work',
+      color: '#3b82f6',
+      completed: 1,
+      tracked_seconds: 3600,
+    },
+    {
+      project_id: '22222222-2222-4222-8222-222222222222',
+      name: 'Home',
+      color: '#22c55e',
+      completed: 0,
+      tracked_seconds: 600,
+    },
+  ];
+
+  it('sorts by the chosen measure, largest first, and leaves out zeroes', () => {
+    expect(projectRows(projects, 'time').map((row) => [row.name, row.value])).toEqual([
+      ['Work', 3600],
+      ['Home', 600],
+    ]);
+    expect(projectRows(projects, 'completed').map((row) => [row.name, row.value])).toEqual([
+      ['No project', 5],
+      ['Work', 1],
+    ]);
   });
 });
