@@ -66,3 +66,23 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * Touch screens: controls are at least 44px, the size a finger needs. `tap` does
+ * the same for an element that only wraps a small control, such as a checkbox.
+ */
+@media (pointer: coarse) {
+  button,
+  summary,
+  select,
+  nav a,
+  .tap {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  input:not([type='checkbox'], [type='radio']),
+  textarea {
+    min-height: 2.75rem;
+  }
+}

@@ -48,25 +48,28 @@ export function TaskRow({
     <li
       aria-busy={saving || undefined}
       className={
-        'flex items-center gap-3 border-b border-foreground/10 py-2 text-sm ' +
+        'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/10 py-2 text-sm ' +
         (saving ? 'opacity-60' : '')
       }
     >
-      <input
-        type="checkbox"
-        checked={done}
-        // Completing needs the user's local date, which is unknown until the page has loaded.
-        disabled={saving || today === null}
-        onChange={() => onToggleComplete(task)}
-        aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
-        className="h-4 w-4 shrink-0"
-      />
+      {/* The label widens the checkbox's touch target. */}
+      <label className="tap flex shrink-0 items-center justify-center">
+        <input
+          type="checkbox"
+          checked={done}
+          // Completing needs the user's local date, which is unknown until the page has loaded.
+          disabled={saving || today === null}
+          onChange={() => onToggleComplete(task)}
+          aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
+          className="h-4 w-4 shrink-0"
+        />
+      </label>
       <button
         type="button"
         disabled={saving}
         onClick={() => onOpen(task)}
         className={
-          'min-w-0 flex-1 break-words text-left hover:underline disabled:no-underline ' +
+          'min-w-[8rem] flex-1 break-words text-left hover:underline disabled:no-underline ' +
           (done ? 'line-through opacity-60' : '')
         }
       >

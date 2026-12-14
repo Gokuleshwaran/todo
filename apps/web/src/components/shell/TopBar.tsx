@@ -9,7 +9,8 @@ import { UserEmail } from './UserEmail';
 
 export function TopBar() {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-end gap-2 border-b border-foreground/10 px-3 md:gap-3 md:px-4">
+    // On a phone the row wraps and the search box gets a line of its own.
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-2 border-b border-foreground/10 px-3 py-2 md:gap-3 md:px-4">
       <MenuButton />
       <TimerWidget />
       <QuickAddButton />

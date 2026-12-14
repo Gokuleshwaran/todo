@@ -125,7 +125,8 @@ export function TaskDetailDialog({ task, onClose, onDelete }: TaskDetailDialogPr
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="task-dialog-title"
-      className="m-auto w-full max-w-lg rounded-lg border border-foreground/20 bg-background p-0 text-foreground backdrop:bg-black/40"
+      // A full-screen sheet on phones.
+      className="m-auto w-full max-w-lg rounded-lg border border-foreground/20 bg-background p-0 text-foreground backdrop:bg-black/40 max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
         <h2 id="task-dialog-title" className="text-lg font-semibold">

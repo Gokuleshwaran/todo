@@ -15,7 +15,7 @@ export function MenuButton() {
       aria-label="Menu"
       aria-expanded={open}
       aria-controls={SIDEBAR_ID}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-foreground/20 hover:bg-foreground/5 md:hidden"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-foreground/20 hover:bg-foreground/5 max-sm:mr-auto md:hidden"
     >
       <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none">
         <path
