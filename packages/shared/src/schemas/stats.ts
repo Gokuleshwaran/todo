@@ -1,63 +1,82 @@
 import { z } from 'zod';
 import { dateStringSchema } from './task';
 
-/** The periods the dashboard can show, in days ending today. */
-export const STATS_PERIODS = [7, 30, 90] as const;
-export const STATS_DEFAULT_PERIOD = 30;
+/** The longest range `GET /stats` accepts, in days, both ends included. */
+export const STATS_MAX_RANGE_DAYS = 366;
 /** Weeks in the "completed per week" series, the current week included. */
 export const STATS_WEEKS = 12;
 /** How far back streaks are counted, in days ending today. */
 export const STATS_STREAK_DAYS = 365;
+/** The name tasks without a project are grouped under. */
+export const STATS_NO_PROJECT = 'No project';
 
-export const statsPeriodSchema = z.union(
-  [z.literal(7), z.literal(30), z.literal(90)],
-  'Use 7, 30 or 90 days',
-);
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Days from `from` to `to`, both included. Both are valid `YYYY-MM-DD` dates. */
+const rangeDays = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
 
 /** The query of `GET /stats`. */
-export const statsQuerySchema = z.object({
-  /** The user's local date; the period ends on it. */
-  today: dateStringSchema,
-  days: z.coerce.number().pipe(statsPeriodSchema).default(STATS_DEFAULT_PERIOD),
-});
+export const statsQuerySchema = z
+  .object({
+    /** First and last day of the range. */
+    from: dateStringSchema,
+    to: dateStringSchema,
+    /** The user's local date: "today", overdue and streaks are counted from it. */
+    today: dateStringSchema,
+  })
+  .refine((query) => query.from <= query.to, {
+    path: ['to'],
+    message: 'The range must end on or after its first day',
+  })
+  .refine((query) => rangeDays(query.from, query.to) <= STATS_MAX_RANGE_DAYS, {
+    path: ['to'],
+    message: `The range can be at most ${STATS_MAX_RANGE_DAYS} days`,
+  });
+
+const count = z.number().int().min(0);
 
 /** Dashboard numbers, as returned by `GET /stats`. Tasks are top-level tasks; subtasks do not count. */
 export const statsSchema = z.object({
-  /** First and last day of the period. */
   from: dateStringSchema,
   to: dateStringSchema,
-  days: statsPeriodSchema,
-  /** Tasks completed on each day of the period, oldest first, days without any included. */
-  completed_per_day: z.array(z.object({ date: dateStringSchema, count: z.number().int().min(0) })),
-  /** Tasks completed in each of the last `STATS_WEEKS` weeks (Monday to Sunday), oldest first. */
-  completed_per_week: z.array(
-    z.object({ week_start: dateStringSchema, count: z.number().int().min(0) }),
-  ),
-  /** Days in a row with at least one completed task, within the last `STATS_STREAK_DAYS` days. */
-  streak: z.object({
-    /** Ends today, or yesterday while nothing is completed yet today. */
-    current: z.number().int().min(0),
-    longest: z.number().int().min(0),
+  summary: z.object({
+    completed_in_range: count,
+    completed_today: count,
+    /** Tasks that are not done, whatever their due date. */
+    open: count,
+    /** Open tasks due before today. */
+    overdue: count,
+    /** Days in a row with a completed task, ending today, or yesterday while today has none yet. */
+    streak_days: count,
+    /** The longest such run within the last `STATS_STREAK_DAYS` days. */
+    longest_streak: count,
+    /** Of the tasks due in the range, how many are done. `rate` is 0–1, null when none were due. */
+    completion_rate: z.object({
+      done: count,
+      total: count,
+      rate: z.number().min(0).max(1).nullable(),
+    }),
+    /** Time tracked in the range. */
+    tracked_seconds: count,
   }),
-  /** Of the tasks due in the period, how many are done. `rate` is 0–1, null when none were due. */
-  completion_rate: z.object({
-    done: z.number().int().min(0),
-    total: z.number().int().min(0),
-    rate: z.number().min(0).max(1).nullable(),
-  }),
-  /** Time tracked in the period, over all tasks. */
-  total_seconds: z.number().int().min(0),
-  /** The same time per project, most time first. `project_id` null is the Inbox. */
-  time_by_project: z.array(
+  /** One row per day of the range, oldest first, days with nothing included. */
+  per_day: z.array(z.object({ date: dateStringSchema, completed: count, tracked_seconds: count })),
+  /** Tasks completed in each of the last `STATS_WEEKS` weeks (Monday to Sunday) up to today, oldest first. */
+  per_week: z.array(z.object({ week_start: dateStringSchema, completed: count })),
+  /**
+   * Projects with a task completed or time tracked in the range, most time first.
+   * `project_id` null groups the tasks without a project.
+   */
+  per_project: z.array(
     z.object({
       project_id: z.uuid().nullable(),
       name: z.string(),
       color: z.string(),
-      seconds: z.number().int().min(0),
+      completed: count,
+      tracked_seconds: count,
     }),
   ),
 });
 
-export type StatsPeriod = z.infer<typeof statsPeriodSchema>;
 export type StatsQuery = z.infer<typeof statsQuerySchema>;
 export type Stats = z.infer<typeof statsSchema>;

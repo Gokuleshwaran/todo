@@ -146,12 +146,11 @@ export {
 } from './schemas/reminder';
 export type { DueRemindersQuery, Reminder, ReminderAck } from './schemas/reminder';
 export {
-  STATS_DEFAULT_PERIOD,
-  STATS_PERIODS,
+  STATS_MAX_RANGE_DAYS,
+  STATS_NO_PROJECT,
   STATS_STREAK_DAYS,
   STATS_WEEKS,
-  statsPeriodSchema,
   statsQuerySchema,
   statsSchema,
 } from './schemas/stats';
-export type { Stats, StatsPeriod, StatsQuery } from './schemas/stats';
+export type { Stats, StatsQuery } from './schemas/stats';
