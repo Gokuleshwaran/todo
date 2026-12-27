@@ -14,6 +14,7 @@ const fieldClass =
   'focus:border-foreground/60';
 
 const STATUS_OPTIONS = [
+  { value: 'open', label: 'Open (not done)' },
   { value: 'todo', label: 'To do' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'done', label: 'Done' },
@@ -180,6 +181,7 @@ export function SearchView() {
             tasks={results.data}
             isLoading={results.isPending}
             isError={results.isError}
+            error={results.error}
             onRetry={() => void results.refetch()}
             emptyMessage="No tasks match. Check the spelling, or remove a filter to widen the search."
           />

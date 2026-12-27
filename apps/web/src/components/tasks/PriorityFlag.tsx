@@ -1,7 +1,7 @@
 const PRIORITIES: Record<number, { label: string; className: string }> = {
   1: { label: 'Priority 1', className: 'text-danger' },
-  2: { label: 'Priority 2', className: 'text-orange-500' },
-  3: { label: 'Priority 3', className: 'text-blue-600' },
+  2: { label: 'Priority 2', className: 'text-priority-2' },
+  3: { label: 'Priority 3', className: 'text-priority-3' },
 };
 
 export const PRIORITY_OPTIONS = [

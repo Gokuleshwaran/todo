@@ -238,7 +238,8 @@ async function queryTasks(
     request = request.eq('project_id', query.project_id);
   }
   if (query.priority) request = request.eq('priority', query.priority);
-  if (query.status) request = request.eq('status', query.status);
+  if (query.status === 'open') request = request.neq('status', 'done');
+  else if (query.status) request = request.eq('status', query.status);
   if (query.from) request = request.gte('due_date', query.from);
   if (query.to) request = request.lte('due_date', query.to);
   if (query.tag_id) {

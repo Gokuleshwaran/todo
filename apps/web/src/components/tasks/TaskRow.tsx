@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import type { Task } from '@todo/shared';
+import { useIsSelectedTask } from '@/hooks/useSelectedTask';
 import { isOptimistic } from '@/hooks/useTasks';
+import { TASK_ROW_ATTRIBUTE } from '@/lib/listSelection';
 import { TaskTags } from '@/components/tags/TaskTags';
 import { PomodoroCount } from '@/components/timer/PomodoroCount';
 import { TimerButton } from '@/components/timer/TimerButton';
@@ -43,30 +45,41 @@ export function TaskRow({
   const inMyDay = today !== null && task.my_day_date === today;
   const saving = isOptimistic(task);
   const done = task.status === 'done';
+  // Picked with j / k or the arrow keys.
+  const selected = useIsSelectedTask(task.id);
 
   return (
     <li
       aria-busy={saving || undefined}
+      aria-current={selected || undefined}
+      {...{ [TASK_ROW_ATTRIBUTE]: task.id }}
       className={
-        'flex items-center gap-3 border-b border-foreground/10 py-2 text-sm ' +
-        (saving ? 'opacity-60' : '')
+        'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/10 py-2 text-sm ' +
+        (saving ? 'opacity-60 ' : '') +
+        (selected
+          ? 'bg-foreground/5 outline outline-2 -outline-offset-2 outline-foreground/60'
+          : '')
       }
     >
-      <input
-        type="checkbox"
-        checked={done}
-        // Completing needs the user's local date, which is unknown until the page has loaded.
-        disabled={saving || today === null}
-        onChange={() => onToggleComplete(task)}
-        aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
-        className="h-4 w-4 shrink-0"
-      />
+      {/* The label widens the checkbox's touch target. */}
+      <label className="tap flex shrink-0 items-center justify-center">
+        <input
+          type="checkbox"
+          checked={done}
+          // Completing needs the user's local date, which is unknown until the page has loaded.
+          disabled={saving || today === null}
+          onChange={() => onToggleComplete(task)}
+          aria-label={done ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
+          className="h-4 w-4 shrink-0"
+        />
+      </label>
       <button
         type="button"
         disabled={saving}
         onClick={() => onOpen(task)}
+        data-task-open
         className={
-          'min-w-0 flex-1 break-words text-left hover:underline disabled:no-underline ' +
+          'min-w-[8rem] flex-1 break-words text-left hover:underline disabled:no-underline ' +
           (done ? 'line-through opacity-60' : '')
         }
       >

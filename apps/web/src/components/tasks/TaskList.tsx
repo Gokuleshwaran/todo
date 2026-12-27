@@ -2,6 +2,9 @@
 
 import { useState, type ReactNode } from 'react';
 import type { Task } from '@todo/shared';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useStartFocus } from '@/hooks/useFocus';
 import { useLocalToday } from '@/hooks/useLocalToday';
@@ -14,8 +17,13 @@ interface TaskListProps {
   tasks: Task[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  /** The failed request's error, for its message. */
+  error?: unknown;
   onRetry: () => void;
+  /** Shown when there are no tasks; an empty text shows nothing (a section of a longer page). */
   emptyMessage: string;
+  /** The empty state offers a button that opens quick add. */
+  offerAdd?: boolean;
   /** Rows offer "Reschedule to today" (used for overdue tasks). */
   canReschedule?: boolean;
   /** Extra details per row, shown after the title. */
@@ -26,8 +34,10 @@ export function TaskList({
   tasks,
   isLoading,
   isError,
+  error,
   onRetry,
   emptyMessage,
+  offerAdd = false,
   canReschedule = false,
   renderMeta,
 }: TaskListProps) {
@@ -98,27 +108,14 @@ export function TaskList({
     );
   }
 
-  if (isLoading) {
-    return (
-      <p role="status" className="py-4 text-sm opacity-70">
-        Loading tasks…
-      </p>
-    );
-  }
+  if (isLoading) return <LoadingState label="Loading tasks…" />;
 
   if (isError) {
-    return (
-      <div role="alert" className="flex items-center gap-3 py-4 text-sm text-danger">
-        <span>Could not load your tasks.</span>
-        <button type="button" onClick={onRetry} className="underline">
-          Try again
-        </button>
-      </div>
-    );
+    return <ErrorState message="Could not load your tasks." error={error} onRetry={onRetry} />;
   }
 
   if (!tasks || tasks.length === 0) {
-    return <p className="py-4 text-sm opacity-70">{emptyMessage}</p>;
+    return emptyMessage ? <EmptyState message={emptyMessage} offerAdd={offerAdd} /> : null;
   }
 
   const openTask = tasks.find((task) => task.id === openId);

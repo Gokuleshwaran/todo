@@ -39,7 +39,7 @@ export function SearchBox() {
   }
 
   return (
-    <div className="mr-auto w-full min-w-0 max-w-xs">
+    <div className="mr-auto w-full min-w-0 max-sm:order-last max-sm:basis-full sm:max-w-xs">
       <label htmlFor="task-search" className="sr-only">
         Search tasks
       </label>

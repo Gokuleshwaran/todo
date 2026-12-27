@@ -6,6 +6,8 @@ export const TASK_TITLE_MAX_LENGTH = 500;
 export const TASK_DESCRIPTION_MAX_LENGTH = 10_000;
 
 export const taskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
+/** A status to filter a list by; `open` is every task that is not done. */
+export const taskStatusFilterSchema = z.enum(['todo', 'in_progress', 'done', 'open']);
 
 /** 1 is the highest priority (P1); 4 means no priority. */
 export const taskPrioritySchema = z.number().int().min(1).max(4);
@@ -200,7 +202,7 @@ export const listTasksQuerySchema = z
     /** Filter: tasks carrying this tag. */
     tag_id: z.uuid().optional(),
     priority: z.coerce.number().pipe(taskPrioritySchema).optional(),
-    status: taskStatusSchema.optional(),
+    status: taskStatusFilterSchema.optional(),
     /** Filter: due on or after this date. */
     from: dateStringSchema.optional(),
     /** Filter: due on or before this date. */
@@ -247,6 +249,7 @@ export const taskCountsSchema = z.object({
   overdue: z.number().int().min(0),
 });
 
+export type TaskStatusFilter = z.infer<typeof taskStatusFilterSchema>;
 export type TaskCountsQuery = z.infer<typeof taskCountsQuerySchema>;
 export type TaskCounts = z.infer<typeof taskCountsSchema>;
 export type ReorderTasksInput = z.infer<typeof reorderTasksSchema>;

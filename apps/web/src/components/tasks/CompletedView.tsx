@@ -52,8 +52,9 @@ export function CompletedView() {
           tasks={tasks}
           isLoading={completed.isPending}
           isError={completed.isError}
+          error={completed.error}
           onRetry={() => void completed.refetch()}
-          emptyMessage="No completed tasks yet."
+          emptyMessage="No completed tasks yet. Finish one and it shows up here."
         />
       ) : (
         groupByDay(tasks).map((group) => {

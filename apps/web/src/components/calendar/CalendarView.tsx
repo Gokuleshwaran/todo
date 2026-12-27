@@ -16,8 +16,12 @@ import { TaskDetailDialog } from '@/components/tasks/TaskDetailDialog';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useProjects } from '@/hooks/useProjects';
 import { useTasks, useUpdateTask, type TaskListParams } from '@/hooks/useTasks';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/ToastProvider';
 import { dayHeading } from '@/lib/dates';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useStoredValue } from '@/hooks/useStoredValue';
 import {
   monthGrid,
@@ -31,6 +35,7 @@ import {
 import { DayTasksDialog } from './DayTasksDialog';
 import { DraggableChip } from './DraggableChip';
 import { MonthGrid } from './MonthGrid';
+import { SelectedDayList } from './SelectedDayList';
 import { INBOX_COLOR, TaskChip } from './TaskChip';
 import { WeekGrid } from './WeekGrid';
 
@@ -48,6 +53,9 @@ export function CalendarView() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [dayDialog, setDayDialog] = useState<string | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
+  // Small screens: the month grid shows dots, and the picked day is listed under it.
+  const compact = !useMediaQuery('(min-width: 768px)');
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   // Month or week; remembered in this browser.
   const [storedMode, setMode] = useStoredValue('calendar-view', 'month');
@@ -58,6 +66,9 @@ export function CalendarView() {
   const week = useMemo(() => (current ? weekDays(current) : []), [current]);
   const days = mode === 'week' ? week : weeks.flat();
   const list: TaskListParams = { view: 'calendar', from: days[0], to: days.at(-1) };
+  // The picked day while it is on screen; otherwise today, when the month shown has it.
+  const fallbackDay = today && days.includes(today) ? today : null;
+  const selectedDay = pickedDay && days.includes(pickedDay) ? pickedDay : fallbackDay;
   const tasks = useTasks(list, { enabled: days.length > 0 });
   const projects = useProjects();
   const updateTask = useUpdateTask();
@@ -128,11 +139,7 @@ export function CalendarView() {
   }
 
   if (!today || !current) {
-    return (
-      <p role="status" className="py-4 text-sm opacity-70">
-        Loading the calendar…
-      </p>
-    );
+    return <LoadingState label="Loading the calendar…" shape="calendar" />;
   }
 
   /** The day the view moves to: a week or a month away. */
@@ -195,19 +202,24 @@ export function CalendarView() {
       </div>
 
       {tasks.isError && (
-        <div role="alert" className="flex items-center gap-3 text-sm text-danger">
-          <span>Could not load the tasks for this period.</span>
-          <button type="button" onClick={() => void tasks.refetch()} className="underline">
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          message="Could not load the tasks for this period."
+          error={tasks.error}
+          onRetry={() => void tasks.refetch()}
+        />
       )}
 
       {tasks.data?.length === 0 && (
-        <p className="text-sm opacity-70">
-          No tasks are due in this period.{' '}
-          {mode === 'week' ? 'Use the input under a day to add one.' : 'Click a day to add one.'}
-        </p>
+        <EmptyState
+          message={
+            'No tasks are due in this period. ' +
+            (mode === 'week'
+              ? 'Use the input under a day to add one.'
+              : compact
+                ? 'Pick a day and add one below.'
+                : 'Click a day to add one.')
+          }
+        />
       )}
 
       <DndContext
@@ -235,6 +247,9 @@ export function CalendarView() {
               renderTask={renderTask}
               onAdd={setAddDate}
               onShowAll={setDayDialog}
+              compact={
+                compact ? { selected: selectedDay, colorOf, onSelect: setPickedDay } : undefined
+              }
             />
           )}
         </div>
@@ -244,6 +259,16 @@ export function CalendarView() {
           )}
         </DragOverlay>
       </DndContext>
+
+      {compact && mode === 'month' && selectedDay && (
+        <SelectedDayList
+          date={selectedDay}
+          tasks={byDay.get(selectedDay) ?? []}
+          isToday={selectedDay === today}
+          list={list}
+          renderTask={renderListedTask}
+        />
+      )}
 
       {dayDialog && (
         <DayTasksDialog

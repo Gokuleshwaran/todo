@@ -53,7 +53,7 @@ export function RunningTimer({ entry }: { entry: RunningEntry }) {
   return (
     <div
       aria-label={isFocus ? 'Focus session' : 'Running timer'}
-      className="mr-auto flex min-w-0 items-center gap-2 rounded-md border border-foreground/20 px-3 py-1 text-sm"
+      className="flex min-w-0 items-center sm:mr-auto gap-2 rounded-md border border-foreground/20 px-3 py-1 text-sm"
     >
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
       {isFocus && <span className="shrink-0 font-medium">Focus</span>}

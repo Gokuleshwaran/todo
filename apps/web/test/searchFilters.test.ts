@@ -25,6 +25,7 @@ describe('search filters', () => {
   });
 
   it('drops malformed values', () => {
+    expect(parseSearchFilters(new URLSearchParams('status=open'))).toEqual({ status: 'open' });
     const params = new URLSearchParams('q=+&project_id=abc&priority=9&status=later&from=soon');
 
     expect(parseSearchFilters(params)).toEqual({});

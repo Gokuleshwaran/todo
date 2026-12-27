@@ -46,10 +46,10 @@ export function TodayView() {
           tasks={dueToday}
           isLoading={tasks.isPending}
           isError={tasks.isError}
+          error={tasks.error}
           onRetry={() => void tasks.refetch()}
-          emptyMessage={
-            hasOverdue ? 'Nothing else is due today.' : 'Nothing due today. Add a task above.'
-          }
+          emptyMessage={hasOverdue ? 'Nothing else is due today.' : 'No tasks due today. Add one?'}
+          offerAdd
         />
       </section>
     </div>

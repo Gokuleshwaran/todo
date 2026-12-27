@@ -32,6 +32,7 @@ export {
   taskListViewSchema,
   taskPrioritySchema,
   taskSchema,
+  taskStatusFilterSchema,
   taskStatusSchema,
   timeStringSchema,
   updateTaskSchema,
@@ -51,6 +52,7 @@ export type {
   TaskDetail,
   TaskListView,
   TaskStatus,
+  TaskStatusFilter,
   UpdateTaskData,
   UpdateTaskInput,
 } from './schemas/task';
@@ -146,12 +148,20 @@ export {
 } from './schemas/reminder';
 export type { DueRemindersQuery, Reminder, ReminderAck } from './schemas/reminder';
 export {
-  STATS_DEFAULT_PERIOD,
-  STATS_PERIODS,
+  STATS_MAX_RANGE_DAYS,
+  STATS_NO_PROJECT,
+  STATS_HEATMAP_DAYS,
+  STATS_PATTERN_DAYS,
   STATS_STREAK_DAYS,
-  STATS_WEEKS,
-  statsPeriodSchema,
   statsQuerySchema,
   statsSchema,
 } from './schemas/stats';
-export type { Stats, StatsPeriod, StatsQuery } from './schemas/stats';
+export type { Stats, StatsQuery } from './schemas/stats';
+export {
+  DAILY_TASK_GOAL_MAX,
+  DAILY_TASK_GOAL_MIN,
+  dailyTaskGoalSchema,
+  saveSettingsSchema,
+  settingsSchema,
+} from './schemas/settings';
+export type { SaveSettingsInput, Settings } from './schemas/settings';

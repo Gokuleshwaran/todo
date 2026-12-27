@@ -1,12 +1,12 @@
 import { pluralize } from '@/lib/stats';
 
-interface CompletedTooltipProps {
+interface PatternTooltipProps {
   active?: boolean;
   payload?: readonly { payload?: { label?: string; count?: number } }[];
 }
 
-/** What a hovered bar stands for: the day or week, and how many tasks were completed. */
-export function CompletedTooltip({ active, payload }: CompletedTooltipProps) {
+/** What a hovered bar stands for: the weekday or hour, and how many tasks were completed then. */
+export function PatternTooltip({ active, payload }: PatternTooltipProps) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 

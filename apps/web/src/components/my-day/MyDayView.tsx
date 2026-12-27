@@ -48,6 +48,7 @@ export function MyDayView() {
         tasks={tasks ? [...open, ...done] : undefined}
         isLoading={myDay.isPending}
         isError={myDay.isError}
+        error={myDay.error}
         onRetry={() => void myDay.refetch()}
         emptyMessage="Nothing planned for today yet. Add a task above, or use “Add to My Day” on any task."
       />

@@ -1,26 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isPlainShortcut } from '@/lib/shortcuts';
+import { QUICK_ADD_EVENT } from '@/lib/quickAdd';
 import { QuickAddDialog } from './QuickAddDialog';
 
-/** Top-bar button that opens the quick-add dialog; pressing `q` does the same. */
+/** Top-bar button that opens the quick-add dialog; the `q` shortcut does the same (see useShortcuts). */
 export function QuickAddButton() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (!isPlainShortcut(event, 'q')) return;
-      // Leave the key alone while another dialog (edit, delete) is open.
-      if (document.querySelector('dialog[open]')) return;
-
-      // Stops the "q" from being typed into the title field that gets focus.
-      event.preventDefault();
-      setOpen(true);
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    // The `q` shortcut and an empty view's "Add a task" button ask for the dialog this way.
+    const handleRequest = () => setOpen(true);
+    window.addEventListener(QUICK_ADD_EVENT, handleRequest);
+    return () => window.removeEventListener(QUICK_ADD_EVENT, handleRequest);
   }, []);
 
   return (
